@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const root = process.cwd();
-const skipDirs = new Set(['node_modules', '.git', '.astro']);
+const skipDirs = new Set(['node_modules', '.git', '.astro', '_work']);
 const skipFiles = new Set(['package-lock.json', 'scan.mjs']);
 const binaryExt = /\.(png|jpe?g|gif|webp|avif|ico|woff2?|ttf|pdf|zip)$/i;
 
