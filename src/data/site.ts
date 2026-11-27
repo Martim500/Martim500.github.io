@@ -33,6 +33,14 @@ export const tools: {
       en: 'A personal tool I built for editing streams. Tap during a stream to mark highlights, then copy them in a format you can paste into Excel. Data stays in your browser and is not sent to any server.',
     },
   },
+  {
+    href: '/skill-level/',
+    title: { ja: 'エンジニアレベル診断', en: 'Engineer Level Check' },
+    description: {
+      ja: '普段の仕事内容に近いものを選ぶと、6つの能力ごとのレベルと、年収600万・800万・1000万円の壁を突破できていそうかをざっくり診断します。回答はブラウザ内だけで処理され、どこにも送られません。',
+      en: 'Pick the statements that match your everyday work to get a rough level for six abilities and whether you seem past the 6, 8, and 10 million yen salary walls. Answers are processed only in your browser and are not sent anywhere. (Japanese only.)',
+    },
+  },
 ];
 
 // 登壇。date は資料の更新日の年月(本人の指定)。場所は載せない(本人の指定)。
