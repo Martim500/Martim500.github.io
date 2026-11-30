@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>検証アカウントのVPC、ピアリング接続、ルートテーブル</title>
+<title>マルチVPC構成のピアリング接続とルートテーブル</title>
 <style>
 :root{--text-primary:#1f1e1d;--text-secondary:#5e5d59;--text-muted:#85837d;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--surface-1:#ffffff;--surface-2:#ffffff;--page:#faf9f5;--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#185fa5;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#a9a79f;--text-muted:#7c7a73;--border:rgba(255,255,255,.1);--border-strong:rgba(255,255,255,.22);--border-stronger:rgba(255,255,255,.45);--surface-1:#1f1f1e;--surface-2:#262624;--page:#1a1a19;--bg-neutral:rgba(255,255,255,.07);--bg-accent:#0c2a47;--text-accent:#85b7eb;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}
@@ -44,9 +44,9 @@ svg text{font-family:var(--font-sans)}
 <body>
 <main>
 <a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
-<h1>検証アカウントのVPC、ピアリング接続、ルートテーブル</h1>
+<h1>マルチVPC構成のピアリング接続とルートテーブル</h1>
 <div class="legend"><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,-8.5L2.1,-2.9L8.1,-2.6L3.4,1.1L5,6.9L0,3.6L-5,6.9L-3.4,1.1L-8.1,-2.6L-2.1,-2.9Z" fill="var(--text-secondary)"/></svg><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,6.5C-10,-0.5 -5.5,-9 0,-3.8C5.5,-9 10,-0.5 0,6.5Z" fill="var(--text-secondary)"/></svg><span>形 = 1件ごとのリクエスト（応答で戻るまで同じ形）、色 = 今いる処理段階。VPCをクリックで1件送信。</span></div>
-<h2 class="sr-only">検証アカウントのVPC、ピアリング接続、ルートテーブル。stg1からstg4の各環境のフロントとバックのVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内と共通VPCにつながる。</h2>
+<h2 class="sr-only">マルチVPC構成のピアリング接続とルートテーブル。multi1からmulti4の各環境のフロントとバックのVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内と共通VPCにつながる。</h2>
 <style>
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
 .card{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);background:var(--surface-1)}
@@ -78,10 +78,10 @@ svg text{font-family:var(--font-sans)}
 .usr:hover rect{stroke-width:2}
 </style>
 <svg id="sv" width="100%" viewBox="0 0 680 452" role="img">
-<title>検証アカウントのVPC、ピアリング接続、ルートテーブル</title>
+<title>マルチVPC構成のピアリング接続とルートテーブル</title>
 <desc>各環境のフロントVPCとバックVPCは、ルートテーブルで経路を引いてピアリング接続を通り、環境内の相手VPCと共通VPCにつながる。合計12本のピアリング接続。</desc>
 <rect x="8" y="8" width="664" height="436" rx="12" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4" stroke-width="0.8"/>
-<text class="ts" x="20" y="28">検証アカウント / ap-northeast-1　R = リクエスター、A = アクセプター、RT = ルートテーブル</text>
+<text class="ts" x="20" y="28">マルチVPC構成 / ap-northeast-1　R = リクエスター、A = アクセプター、RT = ルートテーブル</text>
 <g id="bands"></g>
 <g id="links" fill="none" stroke-width="1" opacity="0.7"></g>
 <g class="c-teal usr" id="n-op" onclick="vpcClick('o',0)"><rect x="530" y="40" width="130" height="392" rx="8" stroke-width="0.5"/><text class="th" x="585" y="228" text-anchor="middle" dominant-baseline="central">共通VPC</text><text class="ts" x="585" y="244" text-anchor="middle" dominant-baseline="central">10.0.0.0/16</text></g>
@@ -108,17 +108,17 @@ svg text{font-family:var(--font-sans)}
 <div id="det">段階カードかpcxをクリックすると、説明を表示します。</div>
 <script>
 const REDUCE=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const ENV=[0,1,2,3].map(i=>({n:'stg'+(i+1),N:i+1}));
+const ENV=[0,1,2,3].map(i=>({n:'multi'+(i+1),N:i+1}));
 const CF=i=>'10.'+(i+1)+'1.0.0/16',CM=i=>'10.'+(i+1)+'2.0.0/16',CO='10.0.0.0/16';
 const HF=i=>'10.'+(i+1)+'1.1.10',HM=i=>'10.'+(i+1)+'2.1.10',HA=i=>'10.'+(i+1)+'2.3.10',HB='10.0.1.10';
 const PT={fm:{s:'front-back',rq:'front',ac:'back'},fo:{s:'front-common',rq:'front',ac:'共通'},mo:{s:'back-common',rq:'back',ac:'共通'}};
 const pname=(i,t)=>ENV[i].n+'-vpcpeer-'+PT[t].s+'-01';
 const ST={
 rt:{n:'ルートテーブル参照',c:'#7F77DD',g:0,nodes:['RT'],ip:'',d:'送信元サブネットのルートテーブルで宛先CIDRに一致する行を引き、ターゲットのpcxを選ぶ。ピアリングは張るだけでは使えず、両側のルートテーブルに相手CIDR宛ての行が要る。バックの protected にも共通VPC宛ての行があるので、共通VPCからAuroraへの接続に応答が返る。'},
-pfm:{n:'ピアリング front-back',c:'#378ADD',g:0,nodes:['n-pfm0','n-pfm1','n-pfm2','n-pfm3'],ip:'stgN-vpcpeer-front-back-01\nR: フロントVPC / A: バックVPC（環境ごとに1本、計4本）',d:'同じ環境の フロントVPC と バックVPC を直接つなぐピアリング接続。ルートテーブルでこの接続がターゲットに選ばれた通信だけが相手VPCに届く。'},
-pop:{n:'ピアリング 共通VPC向け',c:'#1D9E75',g:0,nodes:['n-pfo0','n-pfo1','n-pfo2','n-pfo3','n-pmo0','n-pmo1','n-pmo2','n-pmo3','n-op'],ip:'stgN-vpcpeer-front-common-01（R: front / A: 共通）\nstgN-vpcpeer-back-common-01（R: back / A: 共通）\n（環境ごとに2本、計8本）',d:'各環境のフロントとバックから共通VPCへ1本ずつ張る。接続先は同じ共通VPCでも、ピアリングは2つのVPCの1対1なので環境ごとに別の接続になり、共通VPCは8本をアクセプターとして受ける。共通VPCのルートテーブルは1つで、8本分の行がまとまって入る。'},
+pfm:{n:'ピアリング front-back',c:'#378ADD',g:0,nodes:['n-pfm0','n-pfm1','n-pfm2','n-pfm3'],ip:'multiN-vpcpeer-front-back-01\nR: フロントVPC / A: バックVPC（環境ごとに1本、計4本）',d:'同じ環境の フロントVPC と バックVPC を直接つなぐピアリング接続。ルートテーブルでこの接続がターゲットに選ばれた通信だけが相手VPCに届く。'},
+pop:{n:'ピアリング 共通VPC向け',c:'#1D9E75',g:0,nodes:['n-pfo0','n-pfo1','n-pfo2','n-pfo3','n-pmo0','n-pmo1','n-pmo2','n-pmo3','n-op'],ip:'multiN-vpcpeer-front-common-01（R: front / A: 共通）\nmultiN-vpcpeer-back-common-01（R: back / A: 共通）\n（環境ごとに2本、計8本）',d:'各環境のフロントとバックから共通VPCへ1本ずつ張る。接続先は同じ共通VPCでも、ピアリングは2つのVPCの1対1なので環境ごとに別の接続になり、共通VPCは8本をアクセプターとして受ける。共通VPCのルートテーブルは1つで、8本分の行がまとまって入る。'},
 dst:{n:'宛先VPCで処理',c:'#BA7517',g:0,nodes:[],ip:'',d:'宛先VPCのリソース（ECS、Aurora、踏み台など）で処理する。応答は宛先側のルートテーブルにある戻りの行で、同じpcxを通って返る。'},
-drop:{n:'破棄（ルートなし / 非推移）',c:'#E24B4A',g:1,nodes:[],ip:'例: 10.11.1.10（stg1 front） → 10.22.1.10（stg2 back）',d:'別環境のCIDR宛ての行は無く、一致するのは 0.0.0.0/0（NAT Gateway）だけなので、相手VPCには届かない。共通VPC経由の行を足しても、VPCピアリングは推移的ルーティングをしないので共通VPCで止まる。環境の分離はこの性質で保たれる。'},
+drop:{n:'破棄（ルートなし / 非推移）',c:'#E24B4A',g:1,nodes:[],ip:'例: 10.11.1.10（multi1 front） → 10.22.1.10（multi2 back）',d:'別環境のCIDR宛ての行は無く、一致するのは 0.0.0.0/0（NAT Gateway）だけなので、相手VPCには届かない。共通VPC経由の行を足しても、VPCピアリングは推移的ルーティングをしないので共通VPCで止まる。環境の分離はこの性質で保たれる。'},
 resp:{n:'応答',c:'#888780',g:2,nodes:[],ip:'',d:'往路を逆順にたどり、同じpcxを通って返る。図では往路から14pxずらした別レーンを通る。'}
 };
 const GN=['正規経路','破棄','応答'];

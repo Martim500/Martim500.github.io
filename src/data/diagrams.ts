@@ -24,12 +24,12 @@ export const diagrams: Diagram[] = [
   {
     slug: 'vpc-peering-route-tables',
     title: {
-      ja: '検証アカウントのVPC、ピアリング接続、ルートテーブル',
-      en: 'VPCs, peering connections, and route tables in a test account',
+      ja: 'マルチVPC構成のピアリング接続とルートテーブル',
+      en: 'Peering connections and route tables in a multi-VPC setup',
     },
     summary: {
-      ja: 'stg1からstg4の各環境のフロントVPCとバックVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内の相手VPCと共通VPCにつながる様子を動かして示す図解。別環境宛ての通信が届かない理由(推移的ルーティングをしない)も確認できる。',
-      en: 'An animated diagram of front and back VPCs in four environments (stg1 to stg4) looking up route tables and reaching the peer VPC in the same environment and a common VPC over peering connections. It also shows why traffic to another environment does not get through (no transitive routing).',
+      ja: 'multi1からmulti4の各環境のフロントVPCとバックVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内の相手VPCと共通VPCにつながる様子を動かして示す図解。別環境宛ての通信が届かない理由(推移的ルーティングをしない)も確認できる。',
+      en: 'An animated diagram of front and back VPCs in four environments (multi1 to multi4) looking up route tables and reaching the peer VPC in the same environment and a common VPC over peering connections. It also shows why traffic to another environment does not get through (no transitive routing).',
     },
     date: '2026-11',
   },
