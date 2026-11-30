@@ -22,6 +22,30 @@ export interface Diagram {
 
 export const diagrams: Diagram[] = [
   {
+    slug: 'vpc-peering-route-tables',
+    title: {
+      ja: '検証アカウントのVPC、ピアリング接続、ルートテーブル',
+      en: 'VPCs, peering connections, and route tables in a test account',
+    },
+    summary: {
+      ja: 'stg1からstg4の各環境のfront VPCとmicrosvc VPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内の相手VPCと共有の運用VPCにつながる様子を動かして示す図解。別環境宛ての通信が届かない理由(推移的ルーティングをしない)も確認できる。',
+      en: 'An animated diagram of front and microsvc VPCs in four environments (stg1 to stg4) looking up route tables and reaching the peer VPC in the same environment and a shared operations VPC over peering connections. It also shows why traffic to another environment does not get through (no transitive routing).',
+    },
+    date: '2026-11',
+  },
+  {
+    slug: 'waf-apigw-alb-path-routing',
+    title: {
+      ja: 'WAF・API Gateway・ALBによるパス振り分けと迂回アクセスの排除',
+      en: 'Path routing with WAF, API Gateway, and ALB, and blocking requests that bypass the WAF',
+    },
+    summary: {
+      ja: 'サードパーティWAF、API Gatewayのベースパスマッピング、VPC Link経由の内部ALBの構成で、パスごとの振り分けを動かして示す図解。WAFを通らない直接アクセスを、ALBのリスナールールでX-Forwarded-Forを判定して403にする流れも確認できる。',
+      en: 'An animated diagram of path-based routing through a third-party WAF, API Gateway base path mappings, and an internal ALB behind a VPC Link. It also shows how direct requests that skip the WAF are rejected with 403 by ALB listener rules that check X-Forwarded-For.',
+    },
+    date: '2026-11',
+  },
+  {
     slug: 'vpc-nfw-waf-alb-ec2',
     title: {
       ja: '名前解決からEC2まで: Route 53、NFW、WAF、ALBを通る通信',
