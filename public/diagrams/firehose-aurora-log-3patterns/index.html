@@ -54,7 +54,7 @@ a{color:var(--text-accent)}
 <span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:90px"><span id="spdv">1.0倍</span>
 </div>
 <div class="row">
-<label><input type="checkbox" id="tDD"> 監視サービスへの配信失敗（受け口 URL を不正に）</label>
+<label><input type="checkbox" id="tMON"> 監視サービスへの配信失敗（受け口 URL を不正に）</label>
 <label><input type="checkbox" id="tS3"> S3 への書き込みを拒否（IAM で PutObject を拒否）</label>
 <label><input type="checkbox" id="tPF"> ①で解凍失敗（4件に1件）</label>
 <button id="b24">24時間経過させる</button>
@@ -68,22 +68,22 @@ a{color:var(--text-accent)}
 <a class="back" href="/diagrams/" style="margin-top:8px">図解一覧へ</a>
 </div>
 <script>
-const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',s3main:'#639922',dd:'#378ADD',bk:'#1D9E75',ddretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
+const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',s3main:'#639922',mon:'#378ADD',bk:'#1D9E75',monretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
 const ST={
-emit:{n:'ログの出力',g:'正規経路',nodes:['aur'],d:'Aurora クラスターが3種類のログを、それぞれ別のロググループへ出力する。送信元のクラスターは1つで、ここから先はログの種類ごとに経路が完全に分かれる。図では Aurora クラスターを1つだけ描いている。',m:'クラスター: example-dbcls-01'},
-sub:{n:'ロググループとサブスクリプションフィルター',g:'正規経路',nodes:['lg1','lg2','lg3'],d:'ログの種類ごとにロググループがあり、それぞれのサブスクリプションフィルターが対応する Firehose へ渡す（保持7日）。エラーログは、全クエリログと同じ postgresql ロググループから ?ERROR ?FATAL ?PANIC ?WARN のフィルターで取り出す形にもできる。図ではわかりやすさのため、別のロググループとして描いている。',m:'① /aws/rds/cluster/example-dbcls-01/postgresql\n   example-subfilter-postgresql-s3-01（全件）\n② /aws/rds/cluster/example-dbcls-01/iam-db-auth-error\n   example-subfilter-iam-db-auth-error-monitor-01（全件）\n③ エラーログ（postgresql からフィルターで抽出してもよい）\n   example-subfilter-postgresql-monitor-01（?ERROR ?FATAL ?PANIC ?WARN）\nロール: example-role-cwlogs-firehose-01'},
-fh:{n:'Firehose で受信・バッファ',g:'正規経路',nodes:['fh1','fh2','fh3'],d:'Firehose はログの種類ごとに1本ずつある。受け取ったレコードをバッファしてから送信先へ書く。①は CloudWatch Logs のデータを解凍して message を取り出す。Lambda 変換・レコード形式の変換・動的パーティショニングは全ストリームで無効。待ち時間は実際のバッファ間隔を縮めて表している。',m:'① example-stream-aurora-postgresql-01\n② example-stream-aurora-iam-db-auth-error-01\n③ example-stream-aurora-postgresql-error-01\n実行ロール: example-role-firehose-s3-01\n暗号化: Firehose = AWS 所有のキー / S3 = SSE-S3'},
-s3main:{n:'S3 へ書き込み（①の送信先）',g:'正規経路',nodes:['s3a'],d:'パターン①では S3 が送信先そのもの。プレフィックスに !{timestamp:…} などの式を使うので、エラー出力プレフィックスの指定も必須になる。ほかのログも、バケットとプレフィックスを変えれば同じ流れで送れる。',m:'バケット: example-s3-aurora-postgresql-bucket\nプレフィックス: postgresql/<出元リソース名>/yyyy/MM/dd/HH/'},
-dd:{n:'監視サービスへ配信（②③の送信先）',g:'正規経路',nodes:['tp'],d:'②③の送信先はサードパーティ監視サービスの HTTP エンドポイント。②と③は同じ送信先に届く。API キーは Secrets Manager から取る。③は正常時に S3 へ何も書かない。',m:'送信先: 監視サービスのログ取り込み用 HTTP エンドポイント\nAPI キー: example-secret-monitoring-apikey'},
-bk:{n:'S3 へバックアップ（②の全件）',g:'バックアップ',nodes:['s3b'],d:'②はソースレコードのバックアップが「すべて」なので、監視サービスへの配信結果に関係なく、全件を S3 のバックアッププレフィックスへ書く。バックアップの書き込みエラーは専用のログストリーム（〜-backup-01）に記録される。Network Firewall の Alert ログも同じ②の流れで、パターン②の詳細図に描いている。',m:'バケット: example-s3-aurora-iam-db-auth-error-bucket\nバックアッププレフィックス: iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/HH/'},
-ddretry:{n:'監視サービスへの再試行',g:'失敗・退避',nodes:['fh2','fh3'],d:'監視サービスへの配信に失敗すると、Firehose は再試行期間（60秒、図では短縮）のあいだ再送を続ける。それでも届かなければ、S3 のエラー出力プレフィックスへ退避する。この動作は AWS ドキュメントの記述にもとづいて描いている。',m:'再試行期間: 60秒（②③とも）'},
-errout:{n:'エラー出力プレフィックスへ退避',g:'失敗・退避',nodes:['s3a','s3b','s3c'],d:'エラー出力プレフィックスに入るのは、Firehose 内部の処理失敗（①の解凍失敗など）と、監視サービスへの配信に失敗したレコード。S3 への書き込みそのものが失敗したデータの退避先ではない。③ではバックアッププレフィックスは使われないので「指定なし」にする。',m:'① errors/postgresql/<出元リソース名>/yyyy/MM/dd/error-output-type/\n② errors/iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/error-output-type/\n③ monitor-delivery-failed/errors/postgresql/<出元リソース名>/yyyy/MM/dd/error-output-type/\n③のバケット: example-s3-aurora-postgresql-error-bucket'},
+emit:{n:'ログの出力',g:'正規経路',nodes:['aur'],d:'Aurora クラスターが3種類のログを、それぞれ別のロググループへ出力する。送信元のクラスターは1つで、ここから先はログの種類ごとに経路が完全に分かれる。図では Aurora クラスターを1つだけ描いている。',m:'クラスター: aurora-cluster'},
+sub:{n:'ロググループとサブスクリプションフィルター',g:'正規経路',nodes:['lg1','lg2','lg3'],d:'ログの種類ごとにロググループがあり、それぞれのサブスクリプションフィルターが対応する Firehose へ渡す（保持7日）。エラーログは、全クエリログと同じ postgresql ロググループから ?ERROR ?FATAL ?PANIC ?WARN のフィルターで取り出す形にもできる。図ではわかりやすさのため、別のロググループとして描いている。',m:'① /aws/rds/cluster/aurora-cluster/postgresql\n   filter-postgresql-to-s3（全件）\n② /aws/rds/cluster/aurora-cluster/iam-db-auth-error\n   filter-iam-auth-error-to-monitor（全件）\n③ エラーログ（postgresql からフィルターで抽出してもよい）\n   filter-postgresql-error-to-monitor（?ERROR ?FATAL ?PANIC ?WARN）\nロール: role-logs-to-firehose'},
+fh:{n:'Firehose で受信・バッファ',g:'正規経路',nodes:['fh1','fh2','fh3'],d:'Firehose はログの種類ごとに1本ずつある。受け取ったレコードをバッファしてから送信先へ書く。①は CloudWatch Logs のデータを解凍して message を取り出す。Lambda 変換・レコード形式の変換・動的パーティショニングは全ストリームで無効。待ち時間は実際のバッファ間隔を縮めて表している。',m:'① firehose-postgresql\n② firehose-iam-auth-error\n③ firehose-postgresql-error\n実行ロール: role-firehose-to-s3\n暗号化: Firehose = AWS 所有のキー / S3 = SSE-S3'},
+s3main:{n:'S3 へ書き込み（①の送信先）',g:'正規経路',nodes:['s3a'],d:'パターン①では S3 が送信先そのもの。プレフィックスに !{timestamp:…} などの式を使うので、エラー出力プレフィックスの指定も必須になる。ほかのログも、バケットとプレフィックスを変えれば同じ流れで送れる。',m:'バケット: bucket-postgresql-logs\nプレフィックス: postgresql/<出元リソース名>/yyyy/MM/dd/HH/'},
+mon:{n:'監視サービスへ配信（②③の送信先）',g:'正規経路',nodes:['tp'],d:'②③の送信先はサードパーティ監視サービスの HTTP エンドポイント。②と③は同じ送信先に届く。API キーは Secrets Manager から取る。③は正常時に S3 へ何も書かない。',m:'送信先: 監視サービスのログ取り込み用 HTTP エンドポイント\nAPI キー: secret-monitor-api-key'},
+bk:{n:'S3 へバックアップ（②の全件）',g:'バックアップ',nodes:['s3b'],d:'②はソースレコードのバックアップが「すべて」なので、監視サービスへの配信結果に関係なく、全件を S3 のバックアッププレフィックスへ書く。バックアップの書き込みエラーは専用のログストリーム（〜-backup）に記録される。Network Firewall の Alert ログも同じ②の流れで、パターン②の詳細図に描いている。',m:'バケット: bucket-iam-auth-error-logs\nバックアッププレフィックス: iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/HH/'},
+monretry:{n:'監視サービスへの再試行',g:'失敗・退避',nodes:['fh2','fh3'],d:'監視サービスへの配信に失敗すると、Firehose は再試行期間（60秒、図では短縮）のあいだ再送を続ける。それでも届かなければ、S3 のエラー出力プレフィックスへ退避する。この動作は AWS ドキュメントの記述にもとづいて描いている。',m:'再試行期間: 60秒（②③とも）'},
+errout:{n:'エラー出力プレフィックスへ退避',g:'失敗・退避',nodes:['s3a','s3b','s3c'],d:'エラー出力プレフィックスに入るのは、Firehose 内部の処理失敗（①の解凍失敗など）と、監視サービスへの配信に失敗したレコード。S3 への書き込みそのものが失敗したデータの退避先ではない。③ではバックアッププレフィックスは使われないので「指定なし」にする。',m:'① errors/postgresql/<出元リソース名>/yyyy/MM/dd/error-output-type/\n② errors/iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/error-output-type/\n③ monitor-delivery-failed/errors/postgresql/<出元リソース名>/yyyy/MM/dd/error-output-type/\n③のバケット: bucket-postgresql-error-logs'},
 held:{n:'S3 書き込み失敗で保持・再試行',g:'失敗・退避',nodes:['fh1','fh2','fh3'],d:'S3 への書き込みそのものが失敗すると（IAM で拒否、バケットがない等）、Firehose はデータを手元に持ったまま最大24時間再試行する。レコード本体はどこにも保存されず、エラーの内容だけがログストリームに出る。トグルを戻すと、保持中のレコードが再送される想定で描いている。このトグルだけは、送信時ではなく S3 へ書く時点で評価している。',m:'最大保持: 24時間（図では「24時間経過させる」ボタンで再現）'},
 lost:{n:'24時間経過で消失',g:'失敗・退避',nodes:['fh1','fh2','fh3'],d:'24時間以内に S3 への書き込みが復旧しなければ、データは消える。エラー出力プレフィックスにも残らないので取り戻せない。S3 の権限やバケットを触る作業は、この時間制限を意識して行う。',m:''},
-errlog:{n:'エラーの記録（ログストリーム）',g:'ログ',nodes:['st1','st2','st3'],d:'配信エラーは Firehose ごとに別のログストリームへ記録する（保持400日）。②だけはバックアップ書き込み用のログストリームを別に持ち、③は本配信用とバックアップ用で1本を共用する。四角はレコード本体ではなく、エラーの記録を表す。',m:'ロググループ: /example/firehose-error\n① example-stream-aurora-postgresql-01\n② example-stream-aurora-iam-db-auth-error-01\n② example-stream-aurora-iam-db-auth-error-backup-01\n③ example-stream-aurora-postgresql-error-01（共用）'}
+errlog:{n:'エラーの記録（ログストリーム）',g:'ログ',nodes:['st1','st2','st3'],d:'配信エラーは Firehose ごとに別のログストリームへ記録する（保持400日）。②だけはバックアップ書き込み用のログストリームを別に持ち、③は本配信用とバックアップ用で1本を共用する。四角はレコード本体ではなく、エラーの記録を表す。',m:'ロググループ: /firehose/delivery-errors\n① firehose-postgresql\n② firehose-iam-auth-error\n② firehose-iam-auth-error-backup\n③ firehose-postgresql-error（共用）'}
 };
 const N={
-aur:{x:30,y:190,w:100,h:50,c:'emit',t:['Aurora','example-dbcls-01'],o:'seg'},
+aur:{x:30,y:190,w:100,h:50,c:'emit',t:['Aurora','aurora-cluster'],o:'seg'},
 lg1:{x:160,y:65,w:110,h:50,c:'sub',t:['全クエリログ','ロググループ']},
 lg2:{x:160,y:190,w:110,h:50,c:'sub',t:['IAM 認証エラー','ロググループ']},
 lg3:{x:160,y:315,w:110,h:50,c:'sub',t:['エラーログ','ロググループ']},
@@ -96,7 +96,7 @@ st3:{x:295,y:378,w:110,h:24,c:'errlog',t:['③ 本配信と共用'],sm:1},
 s3a:{x:435,y:62,w:90,h:56,c:'s3main',t:['S3 ①','全クエリ']},
 s3b:{x:435,y:230,w:90,h:56,c:'bk',t:['S3 ②','IAM 認証']},
 s3c:{x:435,y:352,w:90,h:56,c:'errout',t:['S3 ③','退避用']},
-tp:{x:577,y:250,w:90,h:60,c:'dd',t:['サードパーティ','監視サービス','外部'],dash:1}
+tp:{x:577,y:250,w:90,h:60,c:'mon',t:['サードパーティ','監視サービス','外部'],dash:1}
 };
 const TXT=[];
 const L=[['m',[[130,205],[145,205],[145,90],[160,90]]],['m',[[130,215],[160,215]]],['m',[[130,225],[145,225],[145,340],[160,340]]],
@@ -110,9 +110,9 @@ fh1_s3:[[350,90],[480,90]],fh2_tp:[[350,215],[350,205],[600,205],[600,280]],fh2_
 fh3_tp:[[350,340],[350,330],[620,330],[620,280]],fh3_err:[[350,340],[350,354],[420,354],[420,380],[480,380]],
 e_1:[[350,90],[350,140]],e_2m:[[350,215],[335,226],[335,262]],e_2b:[[350,215],[365,226],[365,280]],e_3:[[350,340],[350,390]]};
 const SEG0='q',AUTO=['q','i','e'];
-const STATS=(n,h)=>`処理中 ${n} ｜ S3: 送信先 ${S.s3main} / バックアップ ${S.bk} / エラー出力 ${S.errout} ｜ 監視サービス ${S.dd} ｜ 保持中 ${h} ｜ 消失 ${S.lost} ｜ エラー記録 ${S.errlog}`;
+const STATS=(n,h)=>`処理中 ${n} ｜ S3: 送信先 ${S.s3main} / バックアップ ${S.bk} / エラー出力 ${S.errout} ｜ 監視サービス ${S.mon} ｜ 保持中 ${h} ｜ 消失 ${S.lost} ｜ エラー記録 ${S.errlog}`;
 const mv=(s,pts)=>({k:'mv',s,pts}),hd=(s,n,sec)=>({k:'hd',s,pt:Array.isArray(n)?n:cen(n),sec}),spawn=f=>({k:'fn',f}),gate=e=>({k:'gate',e}),end=(res,cat)=>({k:'end',res,cat});
-function send(type){const sh=nextShape();const ddF=tog('tDD');
+function send(type){const sh=nextShape();const monF=tog('tMON');
 if(type==='q'){const pf=tog('tPF')&&(++procCnt%4===0);
 const s=[hd('emit',[80,205],0.3),mv('emit',R.aur_1),hd('sub','lg1',0.3),mv('sub',R.lg_1),hd('fh','fh1',0.6),gate('e_1')];
 if(pf)s.push(mv('errout',R.fh1_s3),hd('errout','s3a',0.3),end('解凍失敗で errors/postgresql/… へ','errout'));
@@ -120,12 +120,12 @@ else s.push(mv('s3main',R.fh1_s3),hd('s3main','s3a',0.3),end('S3 ① postgresql/
 mk(sh,s,'Aurora 全クエリログ（①）')}
 else if(type==='i'){const s=[hd('emit',[80,215],0.3),mv('emit',R.aur_2),hd('sub','lg2',0.3),mv('sub',R.lg_2),hd('fh','fh2',0.5),
 spawn(()=>mk(sh,[gate('e_2b'),mv('bk',R.fh2_bk),hd('bk','s3b',0.3),end('S3 ② iam-db-auth-error/… にバックアップ','bk')],'Aurora IAM 認証エラー（②バックアップ）'))];
-if(ddF)s.push(hd('ddretry','fh2',1.2),spawn(()=>sq('e_2m')),gate('e_2m'),mv('errout',R.fh2_err),hd('errout','s3b',0.3),end('S3 ② errors/iam-db-auth-error/… に退避','errout'));
-else s.push(mv('dd',R.fh2_tp),hd('dd','tp',0.3),end('監視サービスに配信','dd'));
+if(monF)s.push(hd('monretry','fh2',1.2),spawn(()=>sq('e_2m')),gate('e_2m'),mv('errout',R.fh2_err),hd('errout','s3b',0.3),end('S3 ② errors/iam-db-auth-error/… に退避','errout'));
+else s.push(mv('mon',R.fh2_tp),hd('mon','tp',0.3),end('監視サービスに配信','mon'));
 mk(sh,s,'Aurora IAM 認証エラー（②）')}
 else{const s=[hd('emit',[80,225],0.3),mv('emit',R.aur_3),hd('sub','lg3',0.3),mv('sub',R.lg_3),hd('fh','fh3',0.5)];
-if(ddF)s.push(hd('ddretry','fh3',1.2),spawn(()=>sq('e_3')),gate('e_3'),mv('errout',R.fh3_err),hd('errout','s3c',0.3),end('S3 ③ monitor-delivery-failed/errors/… に退避','errout'));
-else s.push(mv('dd',R.fh3_tp),hd('dd','tp',0.3),end('監視サービスに配信','dd'));
+if(monF)s.push(hd('monretry','fh3',1.2),spawn(()=>sq('e_3')),gate('e_3'),mv('errout',R.fh3_err),hd('errout','s3c',0.3),end('S3 ③ monitor-delivery-failed/errors/… に退避','errout'));
+else s.push(mv('mon',R.fh3_tp),hd('mon','tp',0.3),end('監視サービスに配信','mon'));
 mk(sh,s,'Aurora エラーログ（③）')}}
 
 const NS='http://www.w3.org/2000/svg';
@@ -148,7 +148,7 @@ const SH=['star','heart','tri','dia','cross','hex','itri'],SHJ={star:'星',heart
 function poly(n,r1,r2,rot){let s='';const m=r2?n*2:n;for(let i=0;i<m;i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/m;s+=(i?'L':'M')+(r*Math.cos(a)).toFixed(2)+','+(r*Math.sin(a)).toFixed(2)}return s+'Z'}
 const SD={star:poly(5,7.5,3.2,-Math.PI/2),heart:'M0,6 C-8,0 -6,-7 0,-3 C6,-7 8,0 0,6Z',tri:'M0,-7L6.5,5L-6.5,5Z',dia:'M0,-7.5L6,0L0,7.5L-6,0Z',cross:'M-2.2,-6.5H2.2V-2.2H6.5V2.2H2.2V6.5H-2.2V2.2H-6.5V-2.2H-2.2Z',hex:poly(6,6.5,0,0),itri:'M0,7L6.5,-5L-6.5,-5Z',sq:'M-4.5,-4.5H4.5V4.5H-4.5Z'};
 let P=[],pid=0,shapeI=0,procCnt=0,segA=SEG0,speed=1,acc=0,autoI=0;
-let S={s3main:0,bk:0,errout:0,dd:0,lost:0,errlog:0};const recent=[];
+let S={s3main:0,bk:0,errout:0,mon:0,lost:0,errlog:0};const recent=[];
 const nextShape=()=>SH[shapeI++%7];
 function mk(shape,steps,label){const p={id:pid++,shape,steps,i:0,t:0,label,stage:'emit',pos:null,op:1};
 const f=steps.find(s=>s.pts||s.pt);p.pos=(f.pts?f.pts[0]:f.pt).slice();
