@@ -3,34 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>マルチVPC構成のピアリング接続とルートテーブル</title>
 <style>
-:root{--text-primary:#1f1e1d;--text-secondary:#5e5d59;--text-muted:#85837d;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--surface-1:#ffffff;--surface-2:#ffffff;--page:#faf9f5;--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#185fa5;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#a9a79f;--text-muted:#7c7a73;--border:rgba(255,255,255,.1);--border-strong:rgba(255,255,255,.22);--border-stronger:rgba(255,255,255,.45);--surface-1:#1f1f1e;--surface-2:#262624;--page:#1a1a19;--bg-neutral:rgba(255,255,255,.07);--bg-accent:#0c2a47;--text-accent:#85b7eb;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}
-.c-purple>rect{fill:#3C3489;stroke:#AFA9EC}.c-purple>.th{fill:#CECBF6}.c-purple>.ts{fill:#AFA9EC}
-.c-teal>rect{fill:#085041;stroke:#5DCAA5}.c-teal>.th{fill:#9FE1CB}.c-teal>.ts{fill:#5DCAA5}
-.c-coral>rect{fill:#712B13;stroke:#F0997B}.c-coral>.th{fill:#F5C4B3}.c-coral>.ts{fill:#F0997B}
-.c-pink>rect{fill:#72243E;stroke:#ED93B1}.c-pink>.th{fill:#F4C0D1}.c-pink>.ts{fill:#ED93B1}
-.c-gray>rect{fill:#444441;stroke:#B4B2A9}.c-gray>.th{fill:#D3D1C7}.c-gray>.ts{fill:#B4B2A9}
-.c-blue>rect{fill:#0C447C;stroke:#85B7EB}.c-blue>.th{fill:#B5D4F4}.c-blue>.ts{fill:#85B7EB}
-.c-green>rect{fill:#27500A;stroke:#97C459}.c-green>.th{fill:#C0DD97}.c-green>.ts{fill:#97C459}
-.c-amber>rect{fill:#633806;stroke:#EF9F27}.c-amber>.th{fill:#FAC775}.c-amber>.ts{fill:#EF9F27}
-}
+/* ===== 図解共通スタイル(5つの図解で同じ内容。変えるときは全ファイルをそろえる) ===== */
+:root{--page:#fff;--surface-1:#fff;--surface-2:#fff;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--text-muted:#86868b;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#0066cc;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:-apple-system,system-ui,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#000;--surface-1:#111;--surface-2:#000;--text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-muted:#86868b;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.08);--bg-accent:#0c2a47;--text-accent:#2997ff;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--page);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.6}
 main{max-width:960px;margin:0 auto;padding:20px 16px 28px}
 h1{font-size:20px;font-weight:500;margin:0 0 6px}
-.legend{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin:0 0 12px;flex-wrap:wrap}
 a{color:var(--text-accent)}
 .back{font-size:14px;display:inline-block;margin-top:16px}
+.lead{font-size:14px;color:var(--text-secondary);margin:0 0 8px}
+.legend{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin:0 0 12px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-button{font:inherit;font-size:13px;padding:3px 10px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:transparent;color:var(--text-primary);cursor:pointer}
-button:hover{background:var(--bg-neutral)}
-input[type=range]{accent-color:var(--text-accent)}
-input[type=checkbox]{accent-color:var(--text-accent)}
+.fig{display:block;width:100%;height:auto;margin:4px 0}
 svg text{font-family:var(--font-sans)}
 .t{font-size:14px;fill:var(--text-primary)}.th{font-size:14px;font-weight:500;fill:var(--text-primary)}.ts{font-size:12px;fill:var(--text-secondary)}
+button{font:inherit;font-size:13px;padding:4px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:transparent;color:var(--text-primary);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:13px;color:var(--text-secondary);margin:10px 0 4px}
+.ctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+.seg button{font-size:12px;padding:2px 10px}
+.seg button.on{background:var(--bg-neutral);border-color:var(--border-stronger);color:var(--text-primary)}
+#stat{font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);margin:10px 0 4px;word-break:break-all}
+#log{margin:4px 0 8px}
+#log div{display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);line-height:1.8}
+.grp{font-size:12px;color:var(--text-secondary);margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
+.card{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);background:var(--surface-1)}
+.card.on{border-color:var(--border-stronger);background:var(--bg-neutral)}
+.card .cnt{margin-left:auto;color:var(--text-secondary);font-family:var(--font-mono);font-size:12px}
+.mk{width:10px;height:10px;border-radius:2px;flex:none;display:inline-block}
+#det{border:0.5px solid var(--border);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.7;color:var(--text-primary);background:var(--surface-1);min-height:60px}
+#det .ip,#det pre{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin:6px 0 0;white-space:pre-wrap;word-break:break-all}
+.usr{cursor:pointer}
+.usr:hover rect{stroke-width:2}
 .c-purple>rect{fill:#EEEDFE;stroke:#534AB7}.c-purple>.th{fill:#3C3489}.c-purple>.ts{fill:#534AB7}
 .c-teal>rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal>.th{fill:#085041}.c-teal>.ts{fill:#0F6E56}
 .c-coral>rect{fill:#FAECE7;stroke:#993C1D}.c-coral>.th{fill:#712B13}.c-coral>.ts{fill:#993C1D}
@@ -39,6 +50,19 @@ svg text{font-family:var(--font-sans)}
 .c-blue>rect{fill:#E6F1FB;stroke:#185FA5}.c-blue>.th{fill:#0C447C}.c-blue>.ts{fill:#185FA5}
 .c-green>rect{fill:#EAF3DE;stroke:#3B6D11}.c-green>.th{fill:#27500A}.c-green>.ts{fill:#3B6D11}
 .c-amber>rect{fill:#FAEEDA;stroke:#854F0B}.c-amber>.th{fill:#633806}.c-amber>.ts{fill:#854F0B}
+.c-red>rect{fill:#FCEBEB;stroke:#A32D2D}.c-red>.th{fill:#791F1F}.c-red>.ts{fill:#A32D2D}
+@media (prefers-color-scheme:dark){
+.c-purple>rect{fill:#3C3489;stroke:#AFA9EC}.c-purple>.th{fill:#CECBF6}.c-purple>.ts{fill:#AFA9EC}
+.c-teal>rect{fill:#085041;stroke:#5DCAA5}.c-teal>.th{fill:#9FE1CB}.c-teal>.ts{fill:#5DCAA5}
+.c-coral>rect{fill:#712B13;stroke:#F0997B}.c-coral>.th{fill:#F5C4B3}.c-coral>.ts{fill:#F0997B}
+.c-pink>rect{fill:#72243E;stroke:#ED93B1}.c-pink>.th{fill:#F4C0D1}.c-pink>.ts{fill:#ED93B1}
+.c-gray>rect{fill:#444441;stroke:#B4B2A9}.c-gray>.th{fill:#D3D1C7}.c-gray>.ts{fill:#B4B2A9}
+.c-blue>rect{fill:#0C447C;stroke:#85B7EB}.c-blue>.th{fill:#B5D4F4}.c-blue>.ts{fill:#85B7EB}
+.c-green>rect{fill:#27500A;stroke:#97C459}.c-green>.th{fill:#C0DD97}.c-green>.ts{fill:#97C459}
+.c-amber>rect{fill:#633806;stroke:#EF9F27}.c-amber>.th{fill:#FAC775}.c-amber>.ts{fill:#EF9F27}
+.c-red>rect{fill:#501313;stroke:#F09595}.c-red>.th{fill:#F7C1C1}.c-red>.ts{fill:#F09595}
+}
+/* ===== 図解共通スタイル ここまで ===== */
 </style>
 </head>
 <body>
@@ -48,18 +72,6 @@ svg text{font-family:var(--font-sans)}
 <div class="legend"><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,-8.5L2.1,-2.9L8.1,-2.6L3.4,1.1L5,6.9L0,3.6L-5,6.9L-3.4,1.1L-8.1,-2.6L-2.1,-2.9Z" fill="var(--text-secondary)"/></svg><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,6.5C-10,-0.5 -5.5,-9 0,-3.8C5.5,-9 10,-0.5 0,6.5Z" fill="var(--text-secondary)"/></svg><span>形 = 1件ごとのリクエスト（応答で戻るまで同じ形）、色 = 今いる処理段階。VPCをクリックで1件送信。</span></div>
 <h2 class="sr-only">マルチVPC構成のピアリング接続とルートテーブル。multi1からmulti4の各環境のフロントとバックのVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内と共通VPCにつながる。</h2>
 <style>
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
-.card{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);background:var(--surface-1)}
-.card.on{border-color:var(--border-stronger);background:var(--bg-neutral)}
-.card .cnt{margin-left:auto;color:var(--text-secondary);font-family:var(--font-mono);font-size:12px}
-.grp{font-size:12px;color:var(--text-secondary);margin-top:6px}
-.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:13px;color:var(--text-secondary);margin:10px 0 4px}
-.ctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
-.seg button{font-size:12px;padding:2px 10px}
-.seg button.on{background:var(--bg-neutral);border-color:var(--border-stronger);color:var(--text-primary)}
-#det{font-size:13px;line-height:1.7;color:var(--text-primary);border-top:0.5px solid var(--border);padding-top:10px;min-height:60px}
-#det .ip{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin-top:4px;white-space:pre-wrap}
-#log div{display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);line-height:1.8}
 .sec{border-top:0.5px solid var(--border);padding-top:8px;margin:8px 0}
 .sec h3{font-size:14px;font-weight:500;margin:0 0 6px}
 #plist .row{display:grid;grid-template-columns:minmax(0,1fr) 110px 120px;gap:8px;font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);padding:2px 6px;border-radius:var(--radius);cursor:pointer}
@@ -74,10 +86,8 @@ svg text{font-family:var(--font-sans)}
 .rtb .r.add{color:var(--text-warning)}
 .rtb .r.hit{background:var(--bg-accent);color:var(--text-accent)}
 .rtb .r.miss{background:var(--bg-danger);color:var(--text-danger)}
-.usr{cursor:pointer}
-.usr:hover rect{stroke-width:2}
 </style>
-<svg id="sv" width="100%" viewBox="0 0 680 452" role="img">
+<svg id="sv" class="fig" viewBox="0 0 680 452" role="img">
 <title>マルチVPC構成のピアリング接続とルートテーブル</title>
 <desc>各環境のフロントVPCとバックVPCは、ルートテーブルで経路を引いてピアリング接続を通り、環境内の相手VPCと共通VPCにつながる。合計12本のピアリング接続。</desc>
 <rect x="8" y="8" width="664" height="436" rx="12" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4" stroke-width="0.8"/>
@@ -94,14 +104,14 @@ svg text{font-family:var(--font-sans)}
 <span class="seg" id="dseg">宛先 <button data-d="peer" class="on">同環境の相手VPC</button><button data-d="ops">共通VPC</button><button data-d="x">別環境のVPC</button></span>
 <button id="pp" style="min-width:76px">一時停止</button>
 <button id="rs0">最初から</button>
-<span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:100px"><span id="spdv" style="min-width:34px">1.0x</span>
+<span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:100px"><span id="spdv" style="min-width:34px">1.0倍</span>
 </div>
 <div class="ctl">
 <label><input type="checkbox" id="t1">別環境宛てのルートを共通VPC経由で足す</label>
 <button id="rs">カウントをリセット</button>
 </div>
-<div id="stat" style="font-size:13px;color:var(--text-secondary);font-family:var(--font-mono);margin:6px 0"></div>
-<div id="log" style="margin:4px 0 8px"></div>
+<div id="stat"></div>
+<div id="log"></div>
 <div class="sec"><h3>ルートテーブル</h3><div class="ctl" style="margin-top:0"><span class="seg" id="eseg"></span><span style="font-size:12px">経路を引いた行が光る（青 = 一致、赤 = 相手VPC宛てなし）</span></div><div id="rts"></div></div>
 <div class="sec" id="plist"></div>
 <div id="cardwrap"></div>
@@ -197,7 +207,7 @@ ST[sel].nodes.forEach(id=>{const els=id==='RT'?document.querySelectorAll('#sv .R
 det.innerHTML='<div style="font-weight:500">'+ST[sel].n+'</div><div>'+ST[sel].d+'</div>'+(ST[sel].ip?'<div class="ip">'+ST[sel].ip+'</div>':'');}
 document.getElementById('pp').onclick=e=>{paused=!paused;e.target.textContent=paused?'再生':'一時停止';};
 document.getElementById('rs0').onclick=()=>{P.forEach(p=>p.el.remove());P=[];seqI=0;shI=0;opsI=0;acc=0;S.ok=0;S.drop=0;LOG=[];document.getElementById('log').innerHTML='';};
-document.getElementById('spd').oninput=e=>{spd=+e.target.value;document.getElementById('spdv').textContent=spd.toFixed(1)+'x';};
+document.getElementById('spd').oninput=e=>{spd=+e.target.value;document.getElementById('spdv').textContent=spd.toFixed(1)+'倍';};
 document.getElementById('auto').onchange=()=>{acc=0;};
 document.getElementById('t1').onchange=()=>renderRt();
 document.querySelectorAll('#dseg button').forEach(b=>b.onclick=()=>{dest=b.dataset.d;document.querySelectorAll('#dseg button').forEach(x=>x.classList.toggle('on',x===b));});

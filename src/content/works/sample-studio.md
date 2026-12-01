@@ -1,6 +1,8 @@
 ---
 title: サイト2
 summary: Webデザインギャラリーの掲載サイトを参考に、番号つきセクションの企業サイトを練習したサンプル
+titleEn: Site 2
+summaryEn: A design study of a corporate site with numbered sections, based on a site featured in a web design gallery
 type: demo
 period: 2026-12
 stack: [HTML, CSS, JavaScript]

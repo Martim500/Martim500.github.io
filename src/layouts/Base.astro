@@ -27,8 +27,7 @@ const pageTitle = title ? `${title} | ${site.title}` : site.title;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- 検索エンジンには当面載せない(確認事項 G1)。載せる時にこの行を削除する -->
-    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content={site.tagline[lang]} />
     <meta name="color-scheme" content="light dark" />
     <title>{pageTitle}</title>
     <script is:inline>

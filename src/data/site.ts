@@ -1,11 +1,10 @@
-// サイト全体の表示内容。値が TODO のものは、まだ決まっていない内容。
-// 決まってから書き換える(勝手に決めない)。
+// サイト全体の表示内容。
 
 export type Lang = 'ja' | 'en';
 
 export const site = {
   title: 'Martim site',
-  name: 'Martim500',
+  name: 'Martim',
   // 確認済みの事実だけで構成した仮の一言。好みの文言に変えてよい。
   tagline: {
     ja: 'AWSクラウドエンジニア。AWS認定資格 全冠、Japan AWS Jr. Champions。',
@@ -145,7 +144,6 @@ export const ui = {
     preparing: '準備中',
     sideWork: 'ご依頼(副業)',
     consultWork: 'ご相談・ご連絡',
-    todoWorks: 'TODO: 作成サイト(未定)',
     openTool: '開く',
     switchLabel: 'English',
     footer: '',
@@ -169,7 +167,6 @@ export const ui = {
     preparing: 'Coming soon',
     sideWork: 'Freelance requests',
     consultWork: 'Contact',
-    todoWorks: 'TODO: Works (to be decided)',
     openTool: 'Open',
     switchLabel: '日本語',
     footer: '',

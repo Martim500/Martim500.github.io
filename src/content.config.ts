@@ -7,6 +7,9 @@ const works = defineCollection({
   schema: z.object({
     title: z.string(),
     summary: z.string(),
+    // 英語ページ用。無いときは日本語をそのまま出す
+    titleEn: z.string().optional(),
+    summaryEn: z.string().optional(),
     type: z.enum(['site', 'code', 'demo']),
     period: z.string().optional(),
     stack: z.array(z.string()).default([]),

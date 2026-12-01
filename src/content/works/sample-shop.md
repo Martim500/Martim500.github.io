@@ -1,6 +1,8 @@
 ---
 title: サイト1
 summary: Webデザインギャラリーの掲載サイトを参考に、ページの構成を練習したサンプル
+titleEn: Site 1
+summaryEn: A design study practicing page structure, based on a site featured in a web design gallery
 type: demo
 period: 2026-12
 stack: [HTML, CSS, JavaScript]

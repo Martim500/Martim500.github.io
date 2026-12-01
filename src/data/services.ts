@@ -5,6 +5,7 @@ import type { Lang } from './site';
 
 export interface ServiceProfile {
   name: string;
+  nameEn?: string; // 英語ページ用。無いときは name を出す
   // 'side' 副業のご依頼 / 'consult' ご相談・ご連絡
   group: 'side' | 'consult';
   url?: string;
@@ -14,6 +15,7 @@ export interface ServiceProfile {
 export const serviceProfiles: ServiceProfile[] = [
   {
     name: 'クラウドワークス',
+    nameEn: 'CrowdWorks',
     group: 'side',
     url: 'https://crowdworks.jp/public/employees/6605678',
   },

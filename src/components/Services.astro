@@ -30,7 +30,7 @@ const groups = [
             <ul class="entries">
               {g.items.map((s) => (
                 <li>
-                  <a href={s.url} rel="noopener noreferrer">{s.name}</a>
+                  <a href={s.url} rel="noopener noreferrer">{lang === 'en' ? (s.nameEn ?? s.name) : s.name}</a>
                   {s.summary && <div class="meta">{s.summary[lang]}</div>}
                 </li>
               ))}

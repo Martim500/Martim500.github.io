@@ -1,72 +1,101 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><style>
-:root{--text-primary:#1f1e1d;--text-secondary:#5f5e5a;--text-muted:#888780;--border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.28);--border-stronger:rgba(0,0,0,.5);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#E6F1FB;--text-accent:#185FA5;--surface-0:#faf9f5;--surface-1:#ffffff;--radius:8px;--font-sans:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#b4b2a9;--text-muted:#888780;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.28);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.06);--bg-accent:#0C447C;--text-accent:#B5D4F4;--surface-0:#1f1e1d;--surface-1:#262624}}
+/* ===== 図解共通スタイル(5つの図解で同じ内容。変えるときは全ファイルをそろえる) ===== */
+:root{--page:#fff;--surface-1:#fff;--surface-2:#fff;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--text-muted:#86868b;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#0066cc;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:-apple-system,system-ui,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#000;--surface-1:#111;--surface-2:#000;--text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-muted:#86868b;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.08);--bg-accent:#0c2a47;--text-accent:#2997ff;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--surface-0);color:var(--text-primary);font-family:var(--font-sans)}
-.wrap{max-width:960px;margin:0 auto;padding:16px 16px 24px}
-h1{font-size:18px;font-weight:600;margin:0 0 6px}
-.lg{font-size:12px;color:var(--text-secondary);margin:2px 0}
-svg#fig{display:block;width:100%;max-width:860px;margin:10px auto 4px}
-button{font:inherit;font-size:12px;padding:4px 10px;background:transparent;color:var(--text-primary);border:0.5px solid var(--border-strong);border-radius:var(--radius);cursor:pointer}
-button:hover{background:var(--bg-neutral)}
-input[type=range]{accent-color:#378ADD}
-.seg{display:inline-flex;border:0.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden}
-.seg button{border:none;border-radius:0}
-.seg button.on{background:var(--bg-accent);color:var(--text-accent)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:12px;color:var(--text-secondary);margin:8px 0}
-.row label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
-#stats{font-size:12px;margin:6px 0;font-family:var(--font-mono)}
-#recent{font-size:12px;color:var(--text-secondary);min-height:72px}
-.grp{font-size:11px;color:var(--text-muted);margin:6px 0 3px}
-.cardrow{display:flex;flex-wrap:wrap;gap:6px}
-.card{display:flex;align-items:center;gap:6px;border:0.5px solid var(--border);border-radius:var(--radius);padding:4px 8px;font-size:12px;cursor:pointer;background:var(--surface-1)}
-.card.sel{border-color:var(--border-stronger);background:var(--bg-neutral)}
-.mk{width:12px;height:12px;border-radius:3px;display:inline-block}
-.cnt{color:var(--text-secondary);font-family:var(--font-mono)}
-#detail{margin-top:10px;border:0.5px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;background:var(--surface-1)}
-#detail pre{margin:8px 0 0;font-family:var(--font-mono);font-size:11px;white-space:pre-wrap;word-break:break-all;color:var(--text-secondary)}
+html,body{margin:0;background:var(--page);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:20px 16px 28px}
+h1{font-size:20px;font-weight:500;margin:0 0 6px}
 a{color:var(--text-accent)}
 .back{font-size:14px;display:inline-block;margin-top:16px}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-</style></head><body><div class="wrap">
+.lead{font-size:14px;color:var(--text-secondary);margin:0 0 8px}
+.legend{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin:0 0 12px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fig{display:block;width:100%;height:auto;margin:4px 0}
+svg text{font-family:var(--font-sans)}
+.t{font-size:14px;fill:var(--text-primary)}.th{font-size:14px;font-weight:500;fill:var(--text-primary)}.ts{font-size:12px;fill:var(--text-secondary)}
+button{font:inherit;font-size:13px;padding:4px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:transparent;color:var(--text-primary);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:13px;color:var(--text-secondary);margin:10px 0 4px}
+.ctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+.seg button{font-size:12px;padding:2px 10px}
+.seg button.on{background:var(--bg-neutral);border-color:var(--border-stronger);color:var(--text-primary)}
+#stat{font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);margin:10px 0 4px;word-break:break-all}
+#log{margin:4px 0 8px}
+#log div{display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);line-height:1.8}
+.grp{font-size:12px;color:var(--text-secondary);margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
+.card{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);background:var(--surface-1)}
+.card.on{border-color:var(--border-stronger);background:var(--bg-neutral)}
+.card .cnt{margin-left:auto;color:var(--text-secondary);font-family:var(--font-mono);font-size:12px}
+.mk{width:10px;height:10px;border-radius:2px;flex:none;display:inline-block}
+#det{border:0.5px solid var(--border);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.7;color:var(--text-primary);background:var(--surface-1);min-height:60px}
+#det .ip,#det pre{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin:6px 0 0;white-space:pre-wrap;word-break:break-all}
+.usr{cursor:pointer}
+.usr:hover rect{stroke-width:2}
+.c-purple>rect{fill:#EEEDFE;stroke:#534AB7}.c-purple>.th{fill:#3C3489}.c-purple>.ts{fill:#534AB7}
+.c-teal>rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal>.th{fill:#085041}.c-teal>.ts{fill:#0F6E56}
+.c-coral>rect{fill:#FAECE7;stroke:#993C1D}.c-coral>.th{fill:#712B13}.c-coral>.ts{fill:#993C1D}
+.c-pink>rect{fill:#FBEAF0;stroke:#993556}.c-pink>.th{fill:#72243E}.c-pink>.ts{fill:#993556}
+.c-gray>rect{fill:#F1EFE8;stroke:#5F5E5A}.c-gray>.th{fill:#444441}.c-gray>.ts{fill:#5F5E5A}
+.c-blue>rect{fill:#E6F1FB;stroke:#185FA5}.c-blue>.th{fill:#0C447C}.c-blue>.ts{fill:#185FA5}
+.c-green>rect{fill:#EAF3DE;stroke:#3B6D11}.c-green>.th{fill:#27500A}.c-green>.ts{fill:#3B6D11}
+.c-amber>rect{fill:#FAEEDA;stroke:#854F0B}.c-amber>.th{fill:#633806}.c-amber>.ts{fill:#854F0B}
+.c-red>rect{fill:#FCEBEB;stroke:#A32D2D}.c-red>.th{fill:#791F1F}.c-red>.ts{fill:#A32D2D}
+@media (prefers-color-scheme:dark){
+.c-purple>rect{fill:#3C3489;stroke:#AFA9EC}.c-purple>.th{fill:#CECBF6}.c-purple>.ts{fill:#AFA9EC}
+.c-teal>rect{fill:#085041;stroke:#5DCAA5}.c-teal>.th{fill:#9FE1CB}.c-teal>.ts{fill:#5DCAA5}
+.c-coral>rect{fill:#712B13;stroke:#F0997B}.c-coral>.th{fill:#F5C4B3}.c-coral>.ts{fill:#F0997B}
+.c-pink>rect{fill:#72243E;stroke:#ED93B1}.c-pink>.th{fill:#F4C0D1}.c-pink>.ts{fill:#ED93B1}
+.c-gray>rect{fill:#444441;stroke:#B4B2A9}.c-gray>.th{fill:#D3D1C7}.c-gray>.ts{fill:#B4B2A9}
+.c-blue>rect{fill:#0C447C;stroke:#85B7EB}.c-blue>.th{fill:#B5D4F4}.c-blue>.ts{fill:#85B7EB}
+.c-green>rect{fill:#27500A;stroke:#97C459}.c-green>.th{fill:#C0DD97}.c-green>.ts{fill:#97C459}
+.c-amber>rect{fill:#633806;stroke:#EF9F27}.c-amber>.th{fill:#FAC775}.c-amber>.ts{fill:#EF9F27}
+.c-red>rect{fill:#501313;stroke:#F09595}.c-red>.th{fill:#F7C1C1}.c-red>.ts{fill:#F09595}
+}
+/* ===== 図解共通スタイル ここまで ===== */
+#fig .th{font-size:12px}#fig .ts{font-size:11px}
+</style></head><body><main>
 <a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
 <h1>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</h1>
 <p class="sr-only">Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</p>
-<div class="lg">形 = 1件ごとのログレコード（配信先に届くまで同じ形。複製されても同じ形）、色 = 今いる処理段階、四角 = エラーの記録</div>
-<div class="lg">線: 灰の実線 = 本流（送信先へ）、緑 = バックアップ（S3 へ全件）、赤の破線 = 配信失敗（エラー出力へ）、灰の破線 = エラーの記録（ログストリームへ）</div>
-<svg id="fig" viewBox="0 0 680 400" role="img"><title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><desc>Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</desc>
+<div class="legend" style="margin-bottom:2px">形 = 1件ごとのログレコード（配信先に届くまで同じ形。複製されても同じ形）、色 = 今いる処理段階、四角 = エラーの記録</div>
+<div class="legend">線: 灰の実線 = 本流（送信先へ）、緑 = バックアップ（S3 へ全件）、赤の破線 = 配信失敗（エラー出力へ）、灰の破線 = エラーの記録（ログストリームへ）</div>
+<svg id="fig" class="fig" viewBox="0 0 680 400" role="img"><title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><desc>Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect x="6" y="6" width="556" height="382" rx="10" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
-<text x="14" y="20" font-size="11" fill="var(--text-secondary)">AWS Cloud</text>
-<rect x="14" y="26" width="542" height="356" rx="8" fill="none" stroke="var(--border-strong)" stroke-dasharray="3 3"/>
-<text x="22" y="40" font-size="11" fill="var(--text-secondary)">ap-northeast-1</text>
-<rect x="22" y="50" width="118" height="290" rx="6" fill="none" stroke="#378ADD" stroke-dasharray="3 3"/>
-<text x="28" y="64" font-size="11" fill="var(--text-secondary)">VPC（簡略化）</text>
+<rect x="6" y="6" width="556" height="382" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="0.8" stroke-dasharray="5 4"/>
+<text class="ts" x="14" y="20">AWS クラウド</text>
+<rect x="14" y="26" width="542" height="356" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.6" stroke-dasharray="4 4"/>
+<text class="ts" x="22" y="40">リージョン（ap-northeast-1）</text>
+<rect x="22" y="50" width="118" height="290" rx="6" fill="none" stroke="var(--border-strong)" stroke-width="0.6" stroke-dasharray="4 4"/>
+<text class="ts" x="28" y="64">VPC（簡略化）</text>
 <g id="lines"></g><g id="nodes"></g><g id="pk"></g>
 </svg>
-<div class="row">
+<div class="ctl">
 <label><input type="checkbox" id="auto" checked> 自動発生</label>
 
 <button id="pause">一時停止</button>
 <span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:90px"><span id="spdv">1.0倍</span>
 </div>
-<div class="row">
+<div class="ctl">
 <label><input type="checkbox" id="tMON"> 監視サービスへの配信失敗（受け口 URL を不正に）</label>
 <label><input type="checkbox" id="tS3"> S3 への書き込みを拒否（IAM で PutObject を拒否）</label>
 
 <button id="b24">24時間経過させる</button>
 <button id="reset">カウントをリセット</button>
 </div>
-<div id="stats"></div>
-<div id="recent"></div>
+<div id="stat"></div>
+<div id="log"></div>
 <div id="cards"></div>
-<div id="detail">段階カードをクリックすると、その段階の説明を表示します。</div>
+<div id="det">段階カードをクリックすると、その段階の説明を表示します。</div>
 <a class="back" href="/diagrams/firehose-aurora-log-3patterns/">関連: 3パターンの全体図（Aurora のログ3種類）</a><br>
 <a class="back" href="/diagrams/" style="margin-top:8px">図解一覧へ</a>
-</div>
+</main>
 <script>
 const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',mon:'#378ADD',bk:'#1D9E75',monretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
 const ST={
@@ -117,18 +146,19 @@ mk(sh,s,lbl)}
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
 const gL=document.getElementById('lines'),gN=document.getElementById('nodes'),gP=document.getElementById('pk');
-const LS={m:{s:'#888780'},b:{s:'#1D9E75'},f:{s:'#E24B4A',d:'4 3'},e:{s:'#888780',d:'2 3'}};
+const LS={m:{s:'var(--text-muted)'},b:{s:'#1D9E75'},f:{s:'#E24B4A',d:'4 3'},e:{s:'var(--text-muted)',d:'2 3'}};
 L.forEach(([k,p])=>{const st=LS[k];const a={points:p.map(q=>q.join(',')).join(' '),fill:'none',stroke:st.s,'stroke-width':1,'marker-end':'url(#arrow)'};if(st.d)a['stroke-dasharray']=st.d;el('polyline',a,gL)});
-(TXT||[]).forEach(([x,y,s])=>{const t=el('text',{x,y,'text-anchor':'middle','font-size':11,fill:'var(--text-secondary)'},gL);t.textContent=s});
+(TXT||[]).forEach(([x,y,s])=>{const t=el('text',{x,y,'text-anchor':'middle',class:'ts'},gL);t.textContent=s});
+const RAMP={emit:'c-gray',sub:'c-purple',fh:'c-amber',s3main:'c-green',mon:'c-blue',bk:'c-teal',errout:'c-red',errlog:'c-gray'};
 const cen=k=>[N[k].x+N[k].w/2,N[k].y+N[k].h/2];
 let sel=null,paused=false;
-for(const k in N){const n=N[k];const g=el('g',{},gN);
-const r=el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:n.sm?4:6,fill:C[n.c],'fill-opacity':0.13,stroke:C[n.c],'stroke-width':1},g);if(n.dash)r.setAttribute('stroke-dasharray','4 3');n.r=r;
+for(const k in N){const n=N[k];const g=el('g',{class:RAMP[n.c]},gN);
+const r=el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:n.sm?4:6,'stroke-width':0.5},g);if(n.dash)r.setAttribute('stroke-dasharray','4 3');n.r=r;
 const [cx,cy]=cen(k);
-if(n.rows){el('line',{x1:n.x,y1:cy,x2:n.x+n.w,y2:cy,stroke:C[n.c],'stroke-width':0.5},g);n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:n.y+9+i*18,'text-anchor':'middle','dominant-baseline':'central','font-size':11,fill:'var(--text-secondary)'},g);t.textContent=s})}
-else{const y0=cy-(n.t.length-1)*7;n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:y0+i*14,'text-anchor':'middle','dominant-baseline':'central','font-size':(i||n.sm)?11:12,'font-weight':(i||n.sm)?400:500,fill:(i||n.sm)?'var(--text-secondary)':'var(--text-primary)'},g);t.textContent=s})}
-if(n.o){g.style.cursor='pointer';const h=el('text',{x:cx,y:n.y+n.h+14,'text-anchor':'middle','font-size':11,fill:'var(--text-secondary)',opacity:0},g);h.textContent='クリックで1件送信';
-g.addEventListener('mouseenter',()=>{r.setAttribute('stroke-width',2.2);h.setAttribute('opacity',1)});g.addEventListener('mouseleave',()=>{r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(k)?2.2:1);h.setAttribute('opacity',0)});
+if(n.rows){el('line',{x1:n.x,y1:cy,x2:n.x+n.w,y2:cy,stroke:C[n.c],'stroke-width':0.5},g);n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:n.y+9+i*18,'text-anchor':'middle','dominant-baseline':'central',class:'ts'},g);t.textContent=s})}
+else{const y0=cy-(n.t.length-1)*7;n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:y0+i*14,'text-anchor':'middle','dominant-baseline':'central',class:(i||n.sm)?'ts':'th'},g);t.textContent=s})}
+if(n.o){g.style.cursor='pointer';const h=el('text',{x:cx,y:n.y+n.h+14,'text-anchor':'middle',class:'ts',opacity:0},g);h.textContent='クリックで1件送信';
+g.addEventListener('mouseenter',()=>{r.setAttribute('stroke-width',2.5);h.setAttribute('opacity',1)});g.addEventListener('mouseleave',()=>{r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(k)?2.5:0.5);h.setAttribute('opacity',0)});
 g.addEventListener('click',()=>{if(paused)setPause(false);send(n.o==='seg'?segA:n.o)})}}
 const SH=['star','heart','tri','dia','cross','hex','itri'],SHJ={star:'星',heart:'ハート',tri:'三角',dia:'ひし形',cross:'十字',hex:'六角形',itri:'逆三角',sq:'四角'};
 function poly(n,r1,r2,rot){let s='';const m=r2?n*2:n;for(let i=0;i<m;i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/m;s+=(i?'L':'M')+(r*Math.cos(a)).toFixed(2)+','+(r*Math.sin(a)).toFixed(2)}return s+'Z'}
@@ -138,7 +168,7 @@ let S={s3main:0,bk:0,errout:0,mon:0,lost:0,errlog:0};const recent=[];
 const nextShape=()=>SH[shapeI++%7];
 function mk(shape,steps,label){const p={id:pid++,shape,steps,i:0,t:0,label,stage:'emit',pos:null,op:1};
 const f=steps.find(s=>s.pts||s.pt);p.pos=(f.pts?f.pts[0]:f.pt).slice();
-p.e=el('path',{d:SD[shape],stroke:'var(--surface-0)','stroke-width':1,'stroke-linejoin':'round'},gP);P.push(p);return p}
+p.e=el('path',{d:SD[shape],stroke:'var(--surface-2)','stroke-width':1,'stroke-linejoin':'round'},gP);P.push(p);return p}
 function sq(e){mk('sq',[mv('errlog',R[e]),hd('errlog',R[e][R[e].length-1],0.4),end(null,'errlog')],'')}
 const tog=id=>{const e=document.getElementById(id);return !!(e&&e.checked)};
 function finish(p,res,cat){p.done=1;p.e.remove();if(cat)S[cat]++;if(res){recent.unshift({shape:p.shape,c:C[p.stage],txt:p.label+' → '+res});recent.length=Math.min(recent.length,4)}}
@@ -160,23 +190,23 @@ P.forEach(p=>{if(p.done)return;if(p.lost){p.op-=d*1.2;if(p.op<=0)finish(p,'24時
 P=P.filter(p=>!p.done);
 P.forEach(p=>{const x=p.pos[0]+(p.held?p.jx:0),y=p.pos[1]+(p.held?p.jy:0);const hit=sel&&p.stage===sel;
 p.e.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${hit?1.4:1})`);p.e.setAttribute('fill',C[p.stage]);
-p.e.setAttribute('stroke',hit?'var(--text-primary)':'var(--surface-0)');p.e.setAttribute('opacity',(sel&&!hit?0.1:1)*Math.max(p.op,0))});
+p.e.setAttribute('stroke',hit?'var(--text-primary)':'var(--surface-2)');p.e.setAttribute('opacity',(sel&&!hit?0.1:1)*Math.max(p.op,0))});
 ui();requestAnimationFrame(loop)}
 function icon(sh,c){return `<svg width="14" height="14" viewBox="-8 -8 16 16" style="vertical-align:-2px"><path d="${SD[sh]}" fill="${c}"/></svg>`}
 let lastR='';
 function ui(){const live=P.filter(p=>p.shape!=='sq');const held=P.filter(p=>p.held).length;
-document.getElementById('stats').textContent=STATS(live.length,held);
-const r=recent.map(x=>`<div>${icon(x.shape,x.c)} ${SHJ[x.shape]} ${x.txt}</div>`).join('');if(r!==lastR){document.getElementById('recent').innerHTML=r||'<div>まだ完了したレコードはありません</div>';lastR=r}
+document.getElementById('stat').textContent=STATS(live.length,held);
+const r=recent.map(x=>`<div>${icon(x.shape,x.c)} ${SHJ[x.shape]} ${x.txt}</div>`).join('');if(r!==lastR){document.getElementById('log').innerHTML=r||'<div>まだ完了したレコードはありません</div>';lastR=r}
 for(const k in ST){const e=document.getElementById('cnt-'+k);if(e)e.textContent=P.filter(p=>p.stage===k).length}}
 const cards=document.getElementById('cards');let html='';
-['正規経路','バックアップ','失敗・退避','ログ'].forEach(g=>{const ks=Object.keys(ST).filter(k=>ST[k].g===g);if(!ks.length)return;html+=`<div class="grp">${g}</div><div class="cardrow">`;ks.forEach(k=>{html+=`<div class="card" data-k="${k}"><span class="mk" style="background:${C[k]}"></span>${ST[k].n}<span id="cnt-${k}" class="cnt">0</span></div>`});html+='</div>'});
+['正規経路','バックアップ','失敗・退避','ログ'].forEach(g=>{const ks=Object.keys(ST).filter(k=>ST[k].g===g);if(!ks.length)return;html+=`<div class="grp">${g}</div><div class="cards">`;ks.forEach(k=>{html+=`<div class="card" data-k="${k}"><span class="mk" style="background:${C[k]}"></span>${ST[k].n}<span id="cnt-${k}" class="cnt">0</span></div>`});html+='</div>'});
 cards.innerHTML=html;
 cards.querySelectorAll('.card').forEach(c=>c.onclick=()=>{const k=c.dataset.k;sel=sel===k?null:k;
-cards.querySelectorAll('.card').forEach(x=>x.classList.toggle('sel',x.dataset.k===sel));
-for(const n in N)N[n].r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(n)?2.2:1);
-const det=document.getElementById('detail');
+cards.querySelectorAll('.card').forEach(x=>x.classList.toggle('on',x.dataset.k===sel));
+for(const n in N)N[n].r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(n)?2.5:0.5);
+const det=document.getElementById('det');
 if(!sel){det.textContent='段階カードをクリックすると、その段階の説明を表示します。';return}
-const s=ST[sel];det.innerHTML=`<div style="font-weight:600;margin-bottom:4px">${s.n}</div><div>${s.d}</div>`+(s.m?`<pre>${s.m.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:'')});
+const s=ST[sel];det.innerHTML=`<div style="font-weight:500;margin-bottom:4px">${s.n}</div><div>${s.d}</div>`+(s.m?`<pre>${s.m.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:'')});
 document.querySelectorAll('#segA button').forEach(b=>b.onclick=()=>{segA=b.dataset.v;document.querySelectorAll('#segA button').forEach(x=>x.classList.toggle('on',x===b))});
 const pb=document.getElementById('pause');function setPause(v){paused=v;pb.textContent=v?'再生':'一時停止'}pb.onclick=()=>setPause(!paused);
 const sp=document.getElementById('spd');sp.oninput=()=>{speed=+sp.value;document.getElementById('spdv').textContent=speed.toFixed(1)+'倍'};
