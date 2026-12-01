@@ -42,7 +42,7 @@ const works = featured.length > 0 ? featured : allWorks;
         <ul>
           {works.map((w) => (
             <li>
-              <a href={`${base}/works/${w.id}/`}>{lang === 'en' ? (w.data.titleEn ?? w.data.title) : w.data.title}</a>
+              <a href={`${base}${lang === 'en' ? '/en' : ''}/works/${w.id}/`}>{lang === 'en' ? (w.data.titleEn ?? w.data.title) : w.data.title}</a>
               <span class="muted"> - {lang === 'en' ? (w.data.summaryEn ?? w.data.summary) : w.data.summary}</span>
             </li>
           ))}
@@ -50,6 +50,8 @@ const works = featured.length > 0 ? featured : allWorks;
       )
     }
     <p><a href={`${base}${path(lang, 'works')}`}>{t.works} →</a></p>
+    <p><a href={`${base}${path(lang, 'diagrams')}`}>{t.diagrams} →</a></p>
+    <p><a href={`${base}${path(lang, 'tools')}`}>{t.tools} →</a></p>
   </section>
 
   <section class="reveal">
@@ -63,5 +65,6 @@ const works = featured.length > 0 ? featured : allWorks;
         ))
       }
     </ul>
+    <p><a href={`${base}${path(lang, 'services')}`}>{t.services} →</a></p>
   </section>
 </Base>

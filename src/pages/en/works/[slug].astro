@@ -1,0 +1,39 @@
+---
+import { getCollection, getEntry, render } from 'astro:content';
+import Base from '../../../layouts/Base.astro';
+import { ui } from '../../../data/site';
+
+export async function getStaticPaths() {
+  const works = await getCollection('works', ({ data }) => !data.draft);
+  return works.map((w) => ({ params: { slug: w.id }, props: { work: w } }));
+}
+
+const { work } = Astro.props;
+// 英語の本文(src/content/works-en/<slug>.md)が無いときは日本語の本文を出す
+const en = await getEntry('worksEn', work.id);
+const { Content } = await render(en ?? work);
+const { stack, links, period } = work.data;
+const title = work.data.titleEn ?? work.data.title;
+const summary = work.data.summaryEn ?? work.data.summary;
+---
+
+<Base
+  lang="en"
+  title={title}
+  altPath={`/works/${work.id}/`}
+  crumbs={[
+    { label: ui.en.home, href: '/en/' },
+    { label: ui.en.works, href: '/en/works/' },
+    { label: title },
+  ]}
+>
+  <h1>{title}</h1>
+  <p class="muted">{summary}</p>
+  {period && <p class="muted">{period}</p>}
+  {stack.length > 0 && <p>{stack.join(' / ')}</p>}
+  <ul>
+    {links.demo && <li><a href={links.demo} rel="noopener noreferrer">Demo</a></li>}
+    {links.repo && <li><a href={links.repo} rel="noopener noreferrer">Repository</a></li>}
+  </ul>
+  <Content />
+</Base>

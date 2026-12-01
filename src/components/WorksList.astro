@@ -24,7 +24,7 @@ const works = (await getCollection('works', ({ data }) => !data.draft)).sort(
         <ul>
           {works.map((w) => (
             <li>
-              <a href={`${base}/works/${w.id}/`}>{lang === 'en' ? (w.data.titleEn ?? w.data.title) : w.data.title}</a>
+              <a href={`${base}${lang === 'en' ? '/en' : ''}/works/${w.id}/`}>{lang === 'en' ? (w.data.titleEn ?? w.data.title) : w.data.title}</a>
               <span class="muted"> - {lang === 'en' ? (w.data.summaryEn ?? w.data.summary) : w.data.summary}</span>
             </li>
           ))}

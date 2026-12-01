@@ -79,7 +79,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 <div class="ctl">
 <label><input type="checkbox" id="auto" checked> 自動発生</label>
 
-<button id="pause">一時停止</button>
+<button id="pause">一時停止</button><button id="rs0">最初から</button>
 <span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:90px"><span id="spdv">1.0倍</span>
 </div>
 <div class="ctl">
@@ -211,6 +211,9 @@ document.querySelectorAll('#segA button').forEach(b=>b.onclick=()=>{segA=b.datas
 const pb=document.getElementById('pause');function setPause(v){paused=v;pb.textContent=v?'再生':'一時停止'}pb.onclick=()=>setPause(!paused);
 const sp=document.getElementById('spd');sp.oninput=()=>{speed=+sp.value;document.getElementById('spdv').textContent=speed.toFixed(1)+'倍'};
 document.getElementById('reset').onclick=()=>{for(const k in S)S[k]=0;recent.length=0;procCnt=0};
+// 動きを減らす設定のときは自動で動かさない。「再生」で始まる
+const REDUCE=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);if(REDUCE)setPause(true);
+document.getElementById("rs0").onclick=()=>{P.forEach(p=>p.e.remove());P=[];acc=0;autoI=0;shapeI=0;for(const k in S)S[k]=0;recent.length=0;procCnt=0;lastR="";ui()};
 requestAnimationFrame(loop);
 
 </script>

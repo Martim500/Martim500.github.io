@@ -26,4 +26,10 @@ const works = defineCollection({
   }),
 });
 
-export const collections = { works };
+// 作成サイトの英語版の本文。works と同じファイル名(slug)で置く。frontmatter は不要
+const worksEn = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/works-en' }),
+  schema: z.object({}),
+});
+
+export const collections = { works, worksEn };
