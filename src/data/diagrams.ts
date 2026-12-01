@@ -22,6 +22,30 @@ export interface Diagram {
 
 export const diagrams: Diagram[] = [
   {
+    slug: 'firehose-aurora-log-3patterns',
+    title: {
+      ja: 'Data Firehose 配信3パターン(Aurora のログ3種類)',
+      en: 'Three Data Firehose delivery patterns for three kinds of Aurora logs',
+    },
+    summary: {
+      ja: 'Aurora の全クエリログ、IAM 認証エラー、エラーログが、それぞれ別の Firehose を通って S3 とサードパーティ監視サービスへ届く様子を動かして示す図解。監視サービスへの配信失敗、S3 への書き込み拒否、24時間経過でのデータ消失も切り替えて確認できる。',
+      en: 'An animated diagram of three kinds of Aurora logs (all queries, IAM auth errors, and errors) flowing through separate Firehose streams to S3 and a third-party monitoring service. You can also toggle delivery failures, denied S3 writes, and data loss after 24 hours.',
+    },
+    date: '2026-12',
+  },
+  {
+    slug: 'firehose-pattern2-aurora-nfw',
+    title: {
+      ja: 'Firehose パターン②: 監視サービスと S3 の両方に全件送る(Aurora と Network Firewall)',
+      en: 'Firehose pattern 2: sending every record to both a monitoring service and S3 (Aurora and Network Firewall)',
+    },
+    summary: {
+      ja: 'Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、Firehose から監視サービスへの本配信と S3 へのバックアップの両方に全件流れる様子を動かして示す図解。配信失敗時にエラー出力プレフィックスへ退避する流れも確認できる。',
+      en: 'An animated diagram of Aurora IAM auth error logs and Network Firewall alert logs sent by Firehose to a monitoring service while every record is also backed up to S3. It also shows how failed deliveries are moved to the error output prefix.',
+    },
+    date: '2026-12',
+  },
+  {
     slug: 'vpc-peering-route-tables',
     title: {
       ja: 'マルチVPC構成のピアリング接続とルートテーブル',

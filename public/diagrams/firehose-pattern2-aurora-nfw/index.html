@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><style>
+:root{--text-primary:#1f1e1d;--text-secondary:#5f5e5a;--text-muted:#888780;--border:rgba(0,0,0,.12);--border-strong:rgba(0,0,0,.28);--border-stronger:rgba(0,0,0,.5);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#E6F1FB;--text-accent:#185FA5;--surface-0:#faf9f5;--surface-1:#ffffff;--radius:8px;--font-sans:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--text-primary:#ecebe6;--text-secondary:#b4b2a9;--text-muted:#888780;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.28);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.06);--bg-accent:#0C447C;--text-accent:#B5D4F4;--surface-0:#1f1e1d;--surface-1:#262624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-0);color:var(--text-primary);font-family:var(--font-sans)}
+.wrap{max-width:960px;margin:0 auto;padding:16px 16px 24px}
+h1{font-size:18px;font-weight:600;margin:0 0 6px}
+.lg{font-size:12px;color:var(--text-secondary);margin:2px 0}
+svg#fig{display:block;width:100%;max-width:860px;margin:10px auto 4px}
+button{font:inherit;font-size:12px;padding:4px 10px;background:transparent;color:var(--text-primary);border:0.5px solid var(--border-strong);border-radius:var(--radius);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+input[type=range]{accent-color:#378ADD}
+.seg{display:inline-flex;border:0.5px solid var(--border-strong);border-radius:var(--radius);overflow:hidden}
+.seg button{border:none;border-radius:0}
+.seg button.on{background:var(--bg-accent);color:var(--text-accent)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:12px;color:var(--text-secondary);margin:8px 0}
+.row label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+#stats{font-size:12px;margin:6px 0;font-family:var(--font-mono)}
+#recent{font-size:12px;color:var(--text-secondary);min-height:72px}
+.grp{font-size:11px;color:var(--text-muted);margin:6px 0 3px}
+.cardrow{display:flex;flex-wrap:wrap;gap:6px}
+.card{display:flex;align-items:center;gap:6px;border:0.5px solid var(--border);border-radius:var(--radius);padding:4px 8px;font-size:12px;cursor:pointer;background:var(--surface-1)}
+.card.sel{border-color:var(--border-stronger);background:var(--bg-neutral)}
+.mk{width:12px;height:12px;border-radius:3px;display:inline-block}
+.cnt{color:var(--text-secondary);font-family:var(--font-mono)}
+#detail{margin-top:10px;border:0.5px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;background:var(--surface-1)}
+#detail pre{margin:8px 0 0;font-family:var(--font-mono);font-size:11px;white-space:pre-wrap;word-break:break-all;color:var(--text-secondary)}
+a{color:var(--text-accent)}
+.back{font-size:14px;display:inline-block;margin-top:16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style></head><body><div class="wrap">
+<a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
+<h1>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</h1>
+<p class="sr-only">Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</p>
+<div class="lg">形 = 1件ごとのログレコード（配信先に届くまで同じ形。複製されても同じ形）、色 = 今いる処理段階、四角 = エラーの記録</div>
+<div class="lg">線: 灰の実線 = 本流（送信先へ）、緑 = バックアップ（S3 へ全件）、赤の破線 = 配信失敗（エラー出力へ）、灰の破線 = エラーの記録（ログストリームへ）</div>
+<svg id="fig" viewBox="0 0 680 400" role="img"><title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><desc>Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="6" y="6" width="556" height="382" rx="10" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4"/>
+<text x="14" y="20" font-size="11" fill="var(--text-secondary)">AWS Cloud</text>
+<rect x="14" y="26" width="542" height="356" rx="8" fill="none" stroke="var(--border-strong)" stroke-dasharray="3 3"/>
+<text x="22" y="40" font-size="11" fill="var(--text-secondary)">ap-northeast-1</text>
+<rect x="22" y="50" width="118" height="290" rx="6" fill="none" stroke="#378ADD" stroke-dasharray="3 3"/>
+<text x="28" y="64" font-size="11" fill="var(--text-secondary)">VPC（簡略化）</text>
+<g id="lines"></g><g id="nodes"></g><g id="pk"></g>
+</svg>
+<div class="row">
+<label><input type="checkbox" id="auto" checked> 自動発生</label>
+
+<button id="pause">一時停止</button>
+<span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:90px"><span id="spdv">1.0倍</span>
+</div>
+<div class="row">
+<label><input type="checkbox" id="tDD"> 監視サービスへの配信失敗（受け口 URL を不正に）</label>
+<label><input type="checkbox" id="tS3"> S3 への書き込みを拒否（IAM で PutObject を拒否）</label>
+
+<button id="b24">24時間経過させる</button>
+<button id="reset">カウントをリセット</button>
+</div>
+<div id="stats"></div>
+<div id="recent"></div>
+<div id="cards"></div>
+<div id="detail">段階カードをクリックすると、その段階の説明を表示します。</div>
+<a class="back" href="/diagrams/firehose-aurora-log-3patterns/">関連: 3パターンの全体図（Aurora のログ3種類）</a><br>
+<a class="back" href="/diagrams/" style="margin-top:8px">図解一覧へ</a>
+</div>
+<script>
+const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',dd:'#378ADD',bk:'#1D9E75',ddretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
+const ST={
+emit:{n:'ログの出力',g:'正規経路',nodes:['aur','nfw'],d:'送信元は2つ。Aurora は IAM 認証エラーログを CloudWatch Logs のロググループへ出す。Network Firewall は Alert ログを CloudWatch Logs を通さず、Firehose へ直接送る。送信元が違うだけで、Firehose から先の流れはどちらも同じパターン②。',m:'Aurora: example-dbcls-01\nNetwork Firewall: example-nfw-01（Firehose へ直接送信）'},
+sub:{n:'ロググループとサブスクリプションフィルター',g:'正規経路',nodes:['lg'],d:'Aurora 側だけにある段階。IAM 認証エラーのロググループから、サブスクリプションフィルターが全件を Firehose へ渡す（保持7日）。Network Firewall 側にはこの段階がない。',m:'/aws/rds/cluster/example-dbcls-01/iam-db-auth-error\nexample-subfilter-iam-db-auth-error-monitor-01（全件）\nロール: example-role-cwlogs-firehose-01'},
+fh:{n:'Firehose で受信・バッファ',g:'正規経路',nodes:['fha','fhb'],d:'送信元ごとに Firehose が1本ずつある。受け取ったレコードをバッファしてから、監視サービスへの本配信と S3 へのバックアップの両方に回す。Lambda 変換・レコード形式の変換・動的パーティショニングは無効。待ち時間は縮めて表している。',m:'example-stream-aurora-iam-db-auth-error-01\nexample-stream-nfw-alert-01\n実行ロール: example-role-firehose-s3-01\n暗号化: Firehose = AWS 所有のキー / S3 = SSE-S3'},
+dd:{n:'監視サービスへ配信（送信先）',g:'正規経路',nodes:['tp'],d:'送信先はサードパーティ監視サービスの HTTP エンドポイント。2本の Firehose が同じ送信先に届ける。API キーは Secrets Manager から取る。',m:'送信先: 監視サービスのログ取り込み用 HTTP エンドポイント\nAPI キー: example-secret-monitoring-apikey'},
+bk:{n:'S3 へバックアップ（全件）',g:'バックアップ',nodes:['s3a','s3b'],d:'ソースレコードのバックアップが「すべて」なので、監視サービスへの配信結果に関係なく、全件を S3 のバックアッププレフィックスへ書く。バケットは送信元ごとに別。バックアップの書き込みエラーは専用のログストリーム（〜-backup-01）に記録される。',m:'example-s3-aurora-iam-db-auth-error-bucket\n  iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/HH/\nexample-s3-nfw-auditlog-bucket\n  alert/example-nfw-01/yyyy/MM/dd/HH/'},
+ddretry:{n:'監視サービスへの再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'監視サービスへの配信に失敗すると、Firehose は再試行期間（60秒、図では短縮）のあいだ再送を続ける。それでも届かなければ、S3 のエラー出力プレフィックスへ退避する。この動作は AWS ドキュメントの記述にもとづいて描いている。',m:'再試行期間: 60秒'},
+errout:{n:'エラー出力プレフィックスへ退避',g:'失敗・退避',nodes:['s3a','s3b'],d:'監視サービスへの配信に失敗したレコードは、バックアップと同じバケットのエラー出力プレフィックスに入る。パターン②では、バックアッププレフィックスとエラー出力プレフィックスの両方に実際にデータが出る。同じレコードがバックアップ側とエラー出力側の両方に残る点に注意。',m:'errors/iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/error-output-type/\nerrors/alert/example-nfw-01/yyyy/MM/dd/error-output-type/'},
+held:{n:'S3 書き込み失敗で保持・再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'S3 への書き込みそのものが失敗すると（IAM で拒否、バケットがない等）、Firehose はデータを手元に持ったまま最大24時間再試行する。レコード本体は保存されず、エラーの内容だけがログストリームに出る。トグルを戻すと、保持中のレコードが再送される想定で描いている。このトグルだけは、S3 へ書く時点で評価している。',m:'最大保持: 24時間（図では「24時間経過させる」ボタンで再現）'},
+lost:{n:'24時間経過で消失',g:'失敗・退避',nodes:['fha','fhb'],d:'24時間以内に S3 への書き込みが復旧しなければ、データは消える。監視サービスには届いていても、S3 のバックアップは欠ける。',m:''},
+errlog:{n:'エラーの記録（ログストリーム）',g:'ログ',nodes:['sta','stb'],d:'Firehose ごとに、本配信用とバックアップ用の2本のログストリームを持つ（保持400日）。監視サービスへの配信エラーは本配信用に、S3 へのバックアップ書き込みエラーはバックアップ用に記録される。四角はレコード本体ではなくエラーの記録。',m:'ロググループ: /example/firehose-error\nexample-stream-aurora-iam-db-auth-error-01 ／ …-backup-01\nexample-stream-nfw-alert-01 ／ example-stream-nfw-alert-backup-01'}
+};
+const N={
+aur:{x:30,y:75,w:100,h:50,c:'emit',t:['Aurora','example-dbcls-01'],o:'a'},
+nfw:{x:30,y:265,w:100,h:50,c:'emit',t:['Network Firewall','example-nfw-01'],o:'n'},
+lg:{x:160,y:75,w:110,h:50,c:'sub',t:['IAM 認証エラー','ロググループ']},
+fha:{x:300,y:78,w:100,h:44,c:'fh',t:['Firehose','iam-db-auth-error']},
+fhb:{x:300,y:268,w:100,h:44,c:'fh',t:['Firehose','nfw-alertlog']},
+sta:{x:295,y:138,w:110,h:36,c:'errlog',t:['本配信用','バックアップ用'],sm:1,rows:1},
+stb:{x:295,y:328,w:110,h:36,c:'errlog',t:['本配信用','バックアップ用'],sm:1,rows:1},
+s3a:{x:435,y:115,w:90,h:56,c:'bk',t:['S3','IAM 認証']},
+s3b:{x:435,y:305,w:90,h:56,c:'bk',t:['S3','nfw-auditlog']},
+tp:{x:577,y:165,w:90,h:60,c:'dd',t:['サードパーティ','監視サービス','外部'],dash:1}
+};
+const TXT=[[215,282,'直接送信']];
+const L=[['m',[[130,100],[160,100]]],['m',[[270,100],[300,100]]],['m',[[130,290],[300,290]]],
+['m',[[400,90],[600,90],[600,165]]],['b',[[400,107],[425,107],[425,130],[435,130]]],['f',[[400,117],[415,117],[415,155],[435,155]]],
+['m',[[400,280],[620,280],[620,225]]],['b',[[400,297],[425,297],[425,320],[435,320]]],['f',[[400,307],[415,307],[415,345],[435,345]]],
+['e',[[335,122],[335,138]]],['e',[[365,122],[365,138]]],['e',[[335,312],[335,328]]],['e',[[365,312],[365,328]]]];
+const R={aur_lg:[[80,100],[215,100]],lg_fh:[[215,100],[350,100]],nfw_fh:[[80,290],[350,290]],
+a_tp:[[350,100],[350,90],[600,90],[600,195]],a_bk:[[350,100],[350,107],[425,107],[425,130],[480,130]],a_err:[[350,100],[350,117],[415,117],[415,155],[480,155]],
+b_tp:[[350,290],[350,280],[620,280],[620,195]],b_bk:[[350,290],[350,297],[425,297],[425,320],[480,320]],b_err:[[350,290],[350,307],[415,307],[415,345],[480,345]],
+e_am:[[350,100],[335,111],[335,147]],e_ab:[[350,100],[365,111],[365,165]],e_bm:[[350,290],[335,301],[335,337]],e_bb:[[350,290],[365,301],[365,355]]};
+const SEG0='a',AUTO=['a','n'];
+const STATS=(n,h)=>`処理中 ${n} ｜ 監視サービス ${S.dd} ｜ S3: バックアップ ${S.bk} / エラー出力 ${S.errout} ｜ 保持中 ${h} ｜ 消失 ${S.lost} ｜ エラー記録 ${S.errlog}`;
+const mv=(s,pts)=>({k:'mv',s,pts}),hd=(s,n,sec)=>({k:'hd',s,pt:Array.isArray(n)?n:cen(n),sec}),spawn=f=>({k:'fn',f}),gate=e=>({k:'gate',e}),end=(res,cat)=>({k:'end',res,cat});
+function send(type){const sh=nextShape();const ddF=tog('tDD');
+const a=type==='a',x=a?'a':'b',fh=a?'fha':'fhb',s3=a?'s3a':'s3b',lbl=a?'Aurora IAM 認証エラー':'NWFW Alert';
+const pre=a?'iam-db-auth-error/…':'alert/example-nfw-01/…',epre=a?'errors/iam-db-auth-error/…':'errors/alert/example-nfw-01/…';
+const s=a?[hd('emit','aur',0.3),mv('emit',R.aur_lg),hd('sub','lg',0.3),mv('sub',R.lg_fh)]:[hd('emit','nfw',0.3),mv('emit',R.nfw_fh)];
+s.push(hd('fh',fh,0.5),spawn(()=>mk(sh,[gate('e_'+x+'b'),mv('bk',R[x+'_bk']),hd('bk',s3,0.3),end('S3 '+pre+' にバックアップ','bk')],lbl+'（バックアップ）')));
+if(ddF)s.push(hd('ddretry',fh,1.2),spawn(()=>sq('e_'+x+'m')),gate('e_'+x+'m'),mv('errout',R[x+'_err']),hd('errout',s3,0.3),end('S3 '+epre+' に退避','errout'));
+else s.push(mv('dd',R[x+'_tp']),hd('dd','tp',0.3),end('監視サービスに配信','dd'));
+mk(sh,s,lbl)}
+
+const NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const gL=document.getElementById('lines'),gN=document.getElementById('nodes'),gP=document.getElementById('pk');
+const LS={m:{s:'#888780'},b:{s:'#1D9E75'},f:{s:'#E24B4A',d:'4 3'},e:{s:'#888780',d:'2 3'}};
+L.forEach(([k,p])=>{const st=LS[k];const a={points:p.map(q=>q.join(',')).join(' '),fill:'none',stroke:st.s,'stroke-width':1,'marker-end':'url(#arrow)'};if(st.d)a['stroke-dasharray']=st.d;el('polyline',a,gL)});
+(TXT||[]).forEach(([x,y,s])=>{const t=el('text',{x,y,'text-anchor':'middle','font-size':11,fill:'var(--text-secondary)'},gL);t.textContent=s});
+const cen=k=>[N[k].x+N[k].w/2,N[k].y+N[k].h/2];
+let sel=null,paused=false;
+for(const k in N){const n=N[k];const g=el('g',{},gN);
+const r=el('rect',{x:n.x,y:n.y,width:n.w,height:n.h,rx:n.sm?4:6,fill:C[n.c],'fill-opacity':0.13,stroke:C[n.c],'stroke-width':1},g);if(n.dash)r.setAttribute('stroke-dasharray','4 3');n.r=r;
+const [cx,cy]=cen(k);
+if(n.rows){el('line',{x1:n.x,y1:cy,x2:n.x+n.w,y2:cy,stroke:C[n.c],'stroke-width':0.5},g);n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:n.y+9+i*18,'text-anchor':'middle','dominant-baseline':'central','font-size':11,fill:'var(--text-secondary)'},g);t.textContent=s})}
+else{const y0=cy-(n.t.length-1)*7;n.t.forEach((s,i)=>{const t=el('text',{x:cx,y:y0+i*14,'text-anchor':'middle','dominant-baseline':'central','font-size':(i||n.sm)?11:12,'font-weight':(i||n.sm)?400:500,fill:(i||n.sm)?'var(--text-secondary)':'var(--text-primary)'},g);t.textContent=s})}
+if(n.o){g.style.cursor='pointer';const h=el('text',{x:cx,y:n.y+n.h+14,'text-anchor':'middle','font-size':11,fill:'var(--text-secondary)',opacity:0},g);h.textContent='クリックで1件送信';
+g.addEventListener('mouseenter',()=>{r.setAttribute('stroke-width',2.2);h.setAttribute('opacity',1)});g.addEventListener('mouseleave',()=>{r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(k)?2.2:1);h.setAttribute('opacity',0)});
+g.addEventListener('click',()=>{if(paused)setPause(false);send(n.o==='seg'?segA:n.o)})}}
+const SH=['star','heart','tri','dia','cross','hex','itri'],SHJ={star:'星',heart:'ハート',tri:'三角',dia:'ひし形',cross:'十字',hex:'六角形',itri:'逆三角',sq:'四角'};
+function poly(n,r1,r2,rot){let s='';const m=r2?n*2:n;for(let i=0;i<m;i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/m;s+=(i?'L':'M')+(r*Math.cos(a)).toFixed(2)+','+(r*Math.sin(a)).toFixed(2)}return s+'Z'}
+const SD={star:poly(5,7.5,3.2,-Math.PI/2),heart:'M0,6 C-8,0 -6,-7 0,-3 C6,-7 8,0 0,6Z',tri:'M0,-7L6.5,5L-6.5,5Z',dia:'M0,-7.5L6,0L0,7.5L-6,0Z',cross:'M-2.2,-6.5H2.2V-2.2H6.5V2.2H2.2V6.5H-2.2V2.2H-6.5V-2.2H-2.2Z',hex:poly(6,6.5,0,0),itri:'M0,7L6.5,-5L-6.5,-5Z',sq:'M-4.5,-4.5H4.5V4.5H-4.5Z'};
+let P=[],pid=0,shapeI=0,procCnt=0,segA=SEG0,speed=1,acc=0,autoI=0;
+let S={s3main:0,bk:0,errout:0,dd:0,lost:0,errlog:0};const recent=[];
+const nextShape=()=>SH[shapeI++%7];
+function mk(shape,steps,label){const p={id:pid++,shape,steps,i:0,t:0,label,stage:'emit',pos:null,op:1};
+const f=steps.find(s=>s.pts||s.pt);p.pos=(f.pts?f.pts[0]:f.pt).slice();
+p.e=el('path',{d:SD[shape],stroke:'var(--surface-0)','stroke-width':1,'stroke-linejoin':'round'},gP);P.push(p);return p}
+function sq(e){mk('sq',[mv('errlog',R[e]),hd('errlog',R[e][R[e].length-1],0.4),end(null,'errlog')],'')}
+const tog=id=>{const e=document.getElementById(id);return !!(e&&e.checked)};
+function finish(p,res,cat){p.done=1;p.e.remove();if(cat)S[cat]++;if(res){recent.unshift({shape:p.shape,c:C[p.stage],txt:p.label+' → '+res});recent.length=Math.min(recent.length,4)}}
+function step(p,dt){let guard=0;while(guard++<20){const s=p.steps[p.i];if(!s){p.done=1;p.e.remove();return}
+if(s.k==='fn'){s.f(p);p.i++;continue}
+if(s.k==='end'){finish(p,s.res,s.cat);return}
+if(s.k==='gate'){if(tog('tS3')){if(!p.held){p.held=1;p.stage='held';const j=p.id;p.jx=((j%5)-2)*7;p.jy=((j%3)-1)*6;sq(s.e)}return}
+p.held=0;p.jx=p.jy=0;p.i++;continue}
+p.stage=s.s;
+if(s.k==='hd'){p.pos=s.pt.slice();p.t+=dt;if(p.t>=s.sec){dt=p.t-s.sec;p.t=0;p.i++;continue}return}
+if(s.k==='mv'){if(!s.len){s.seg=[];s.len=0;for(let i=1;i<s.pts.length;i++){const a=s.pts[i-1],b=s.pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);s.seg.push([a,b,l]);s.len+=l}}
+p.t+=dt*110;if(p.t>=s.len){p.pos=s.pts[s.pts.length-1].slice();dt=(p.t-s.len)/110;p.t=0;p.i++;continue}
+let d=p.t;for(const [a,b,l] of s.seg){if(d<=l){const r=l?d/l:0;p.pos=[a[0]+(b[0]-a[0])*r,a[1]+(b[1]-a[1])*r];break}d-=l}return}}}
+document.getElementById('b24').onclick=()=>{P.forEach(p=>{if(p.held&&!p.done){p.lost=1;p.held=0;p.stage='lost'}})};
+let last=performance.now();
+function loop(now){let dt=Math.min((now-last)/1000,0.1);last=now;const d=paused?0:dt*speed;
+if(!paused&&tog('auto')){acc+=d;if(acc>=1){acc-=1;send(AUTO[autoI++%AUTO.length])}}
+P.forEach(p=>{if(p.done)return;if(p.lost){p.op-=d*1.2;if(p.op<=0)finish(p,'24時間経過で消失','lost');return}if(d>0)step(p,d)});
+P=P.filter(p=>!p.done);
+P.forEach(p=>{const x=p.pos[0]+(p.held?p.jx:0),y=p.pos[1]+(p.held?p.jy:0);const hit=sel&&p.stage===sel;
+p.e.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${hit?1.4:1})`);p.e.setAttribute('fill',C[p.stage]);
+p.e.setAttribute('stroke',hit?'var(--text-primary)':'var(--surface-0)');p.e.setAttribute('opacity',(sel&&!hit?0.1:1)*Math.max(p.op,0))});
+ui();requestAnimationFrame(loop)}
+function icon(sh,c){return `<svg width="14" height="14" viewBox="-8 -8 16 16" style="vertical-align:-2px"><path d="${SD[sh]}" fill="${c}"/></svg>`}
+let lastR='';
+function ui(){const live=P.filter(p=>p.shape!=='sq');const held=P.filter(p=>p.held).length;
+document.getElementById('stats').textContent=STATS(live.length,held);
+const r=recent.map(x=>`<div>${icon(x.shape,x.c)} ${SHJ[x.shape]} ${x.txt}</div>`).join('');if(r!==lastR){document.getElementById('recent').innerHTML=r||'<div>まだ完了したレコードはありません</div>';lastR=r}
+for(const k in ST){const e=document.getElementById('cnt-'+k);if(e)e.textContent=P.filter(p=>p.stage===k).length}}
+const cards=document.getElementById('cards');let html='';
+['正規経路','バックアップ','失敗・退避','ログ'].forEach(g=>{const ks=Object.keys(ST).filter(k=>ST[k].g===g);if(!ks.length)return;html+=`<div class="grp">${g}</div><div class="cardrow">`;ks.forEach(k=>{html+=`<div class="card" data-k="${k}"><span class="mk" style="background:${C[k]}"></span>${ST[k].n}<span id="cnt-${k}" class="cnt">0</span></div>`});html+='</div>'});
+cards.innerHTML=html;
+cards.querySelectorAll('.card').forEach(c=>c.onclick=()=>{const k=c.dataset.k;sel=sel===k?null:k;
+cards.querySelectorAll('.card').forEach(x=>x.classList.toggle('sel',x.dataset.k===sel));
+for(const n in N)N[n].r.setAttribute('stroke-width',sel&&ST[sel].nodes.includes(n)?2.2:1);
+const det=document.getElementById('detail');
+if(!sel){det.textContent='段階カードをクリックすると、その段階の説明を表示します。';return}
+const s=ST[sel];det.innerHTML=`<div style="font-weight:600;margin-bottom:4px">${s.n}</div><div>${s.d}</div>`+(s.m?`<pre>${s.m.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>`:'')});
+document.querySelectorAll('#segA button').forEach(b=>b.onclick=()=>{segA=b.dataset.v;document.querySelectorAll('#segA button').forEach(x=>x.classList.toggle('on',x===b))});
+const pb=document.getElementById('pause');function setPause(v){paused=v;pb.textContent=v?'再生':'一時停止'}pb.onclick=()=>setPause(!paused);
+const sp=document.getElementById('spd');sp.oninput=()=>{speed=+sp.value;document.getElementById('spdv').textContent=speed.toFixed(1)+'倍'};
+document.getElementById('reset').onclick=()=>{for(const k in S)S[k]=0;recent.length=0;procCnt=0};
+requestAnimationFrame(loop);
+
+</script>
+</body></html>
