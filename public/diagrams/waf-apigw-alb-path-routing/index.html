@@ -90,13 +90,13 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 <text class="ts" x="60" y="300" text-anchor="middle">クリックで1件送信</text>
 <g class="c-coral" id="n-waf"><rect x="135" y="40" width="100" height="130" rx="6" stroke-width="0.8" stroke-dasharray="5 3"/><text class="th" x="185" y="110" text-anchor="middle" dominant-baseline="central">WAF</text><text class="ts" x="185" y="130" text-anchor="middle" dominant-baseline="central">サードパーティ</text><text class="ts" x="185" y="148" text-anchor="middle" dominant-baseline="central">/admin は社内のみ</text></g>
 <g class="c-purple" id="n-cd"><rect x="280" y="57" width="130" height="56" rx="6" stroke-width="0.5"/><text class="th" x="345" y="76" text-anchor="middle" dominant-baseline="central">カスタムドメイン</text><text class="ts" x="345" y="97" text-anchor="middle" dominant-baseline="central">APIマッピング</text></g>
-<g class="c-pink" id="n-ex"><rect x="280" y="165" width="130" height="56" rx="6" stroke-width="0.5"/><text class="th" x="345" y="183" text-anchor="middle" dominant-baseline="central">execute-api</text><text class="ts" x="345" y="203" text-anchor="middle" dominant-baseline="central">既定エンドポイント</text></g>
+<g class="c-pink" id="n-ex"><rect x="280" y="165" width="130" height="56" rx="6" stroke-width="0.5"/><text class="th" x="345" y="183" text-anchor="middle" dominant-baseline="central">SampleAPI</text><text class="ts" x="345" y="203" text-anchor="middle" dominant-baseline="central">既定エンドポイント</text></g>
 <g class="c-teal" id="n-adm"><rect x="470" y="60" width="170" height="50" rx="6" stroke-width="0.5"/><text class="th" x="555" y="76" text-anchor="middle" dominant-baseline="central">管理API</text><text class="ts" x="555" y="95" text-anchor="middle" dominant-baseline="central">パス admin</text></g>
 <g class="c-blue" id="n-shr"><rect x="470" y="125" width="170" height="50" rx="6" stroke-width="0.5"/><text class="th" x="555" y="141" text-anchor="middle" dominant-baseline="central">一般API</text><text class="ts" x="555" y="160" text-anchor="middle" dominant-baseline="central">パス (none)</text></g>
 <g class="c-green" id="n-vl"><rect x="500" y="282" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="560" y="298" text-anchor="middle" dominant-baseline="central">VPC Link v2</text><text class="ts" x="560" y="317" text-anchor="middle" dominant-baseline="central">sg-vpclink</text></g>
 <g class="c-green" id="n-alb"><rect x="365" y="282" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="420" y="298" text-anchor="middle" dominant-baseline="central">ALB（内部）</text><text class="ts" x="420" y="317" text-anchor="middle" dominant-baseline="central">XFFで判定</text></g>
 <g class="c-amber" id="n-ta"><rect x="290" y="360" width="130" height="50" rx="6" stroke-width="0.5"/><text class="th" x="355" y="376" text-anchor="middle" dominant-baseline="central">アプリ（管理）</text><text class="ts" x="355" y="395" text-anchor="middle" dominant-baseline="central">ECS・管理TG</text></g>
-<g class="c-amber" id="n-tc"><rect x="450" y="360" width="130" height="50" rx="6" stroke-width="0.5"/><text class="th" x="515" y="376" text-anchor="middle" dominant-baseline="central">アプリ（共通）</text><text class="ts" x="515" y="395" text-anchor="middle" dominant-baseline="central">ECS・共通TG</text></g>
+<g class="c-amber" id="n-tc"><rect x="450" y="360" width="130" height="50" rx="6" stroke-width="0.5"/><text class="th" x="515" y="376" text-anchor="middle" dominant-baseline="central">アプリ（一般）</text><text class="ts" x="515" y="395" text-anchor="middle" dominant-baseline="central">ECS・一般TG</text></g>
 <g id="dots"></g>
 </svg>
 <div class="ctl">
@@ -122,9 +122,9 @@ waf:{n:'WAFで終端・検査',c:'#D85A30',g:0,nodes:['n-waf'],ip:'203.0.113.50 
 map:{n:'APIマッピング',c:'#7F77DD',g:0,nodes:['n-cd'],ip:'192.0.2.200（WAF出口） → api.example.com（リージョン型カスタムドメイン）',d:'カスタムドメインのAPIマッピングは最長一致で選ばれ、admin なら管理APIへ、どれにも一致しなければ (none) の一般APIへ行く。マッピングしたベースパスは除去されて渡るため、/admin/users は管理APIに /users として届く。'},
 shr:{n:'一般API',c:'#378ADD',g:0,nodes:['n-shr'],ip:'192.0.2.200 → 一般API',d:'(none) に割り当てた一般API。この構成ではAPIGW側で送信元を絞っていないので、WAFを通ったかどうかに関係なく、そのままVPC Linkへ流れる。判定はALBに任せる。'},
 adm:{n:'管理API',c:'#1D9E75',g:0,nodes:['n-adm'],ip:'192.0.2.200 → 管理API',d:'管理API。ベースパスが除去されて届くので、統合のエンドポイントURLで /admin/{proxy} を付け直すと、ALB側で /admin/* のパス条件が書ける。'},
-link:{n:'VPC Link → ALB',c:'#639922',g:0,nodes:['n-vl','n-alb'],ip:'10.0.11.15（VPC LinkのENI） → 10.0.21.30:80\nXFF: 203.0.113.50, 192.0.2.200（想定）\n優先10: パス /admin/* かつ XFF *192.0.2.200* → 管理TG\n優先20: XFF *192.0.2.200* → 共通TG\nデフォルト: 固定レスポンス 403',d:'ALBに届く通信の送信元は、すべてVPC LinkのENIになる。そのためsource-ip条件やSGではWAF経由かどうかを区別できず、XFFをHTTPヘッダー条件で見て判定する。WAFの出口IPを含まないものはデフォルトアクションの403で落とす。SG（sg-albはsg-vpclinkのみ許可）は、VPC内のほかのリソースからの直接アクセスを防ぐ役割。XFFに何が入るかはWAFとAPIGWの実装しだいなので、ALBのアクセスログで実際の値を確認してから条件を決める。'},
-tgt:{n:'ターゲット処理',c:'#BA7517',g:0,nodes:['n-ta','n-tc'],ip:'10.0.21.30 → 10.0.31.40:8080',d:'リスナールールの振り分け先。/admin/* は管理TG、それ以外は共通TG。タスクのSGはsg-albの参照だけを許可する。'},
-direct:{n:'直接アクセス',c:'#D4537E',g:1,nodes:['n-u3','n-ex','n-alb'],ip:'203.0.113.99 → xxxx.execute-api.ap-northeast-1.amazonaws.com\nALB到達時のXFF: 203.0.113.99（WAFのIPなし）',d:'WAFを迂回してexecute-apiの既定エンドポイントを叩く経路。APIGWでは止まらず、VPC Link経由でALBまで届いてからXFFの判定で落ちる。XFFは送信側が自由に付けられるヘッダーなので、偽装トグルをオンにすると、ワイルドカード一致の条件をすり抜ける。'},
+link:{n:'VPC Link → ALB',c:'#639922',g:0,nodes:['n-vl','n-alb'],ip:'10.0.11.15（VPC LinkのENI） → 10.0.21.30:80\nXFF: 203.0.113.50, 192.0.2.200（想定）\n優先10: パス /admin/* かつ XFF *192.0.2.200* → 管理TG\n優先20: XFF *192.0.2.200* → 一般TG\nデフォルト: 固定レスポンス 403',d:'ALBに届く通信の送信元は、すべてVPC LinkのENIになる。そのためsource-ip条件やSGではWAF経由かどうかを区別できず、XFFをHTTPヘッダー条件で見て判定する。WAFの出口IPを含まないものはデフォルトアクションの403で落とす。SG（sg-albはsg-vpclinkのみ許可）は、VPC内のほかのリソースからの直接アクセスを防ぐ役割。XFFに何が入るかはWAFとAPIGWの実装しだいなので、ALBのアクセスログで実際の値を確認してから条件を決める。'},
+tgt:{n:'ターゲット処理',c:'#BA7517',g:0,nodes:['n-ta','n-tc'],ip:'10.0.21.30 → 10.0.31.40:8080',d:'リスナールールの振り分け先。/admin/* は管理TG、それ以外は一般TG。タスクのSGはsg-albの参照だけを許可する。'},
+direct:{n:'直接アクセス',c:'#D4537E',g:1,nodes:['n-u3','n-ex','n-alb'],ip:'203.0.113.99 → SampleAPI の既定エンドポイント\nALB到達時のXFF: 203.0.113.99（WAFのIPなし）',d:'WAFを迂回して、SampleAPI の既定エンドポイントを直接叩く経路。APIGWでは止まらず、VPC Link経由でALBまで届いてからXFFの判定で落ちる。XFFは送信側が自由に付けられるヘッダーなので、偽装トグルをオンにすると、ワイルドカード一致の条件をすり抜ける。'},
 deny:{n:'拒否（403）',c:'#E24B4A',g:1,nodes:['n-waf','n-alb'],ip:'',d:'WAFの /admin ルールか、ALBのデフォルトアクション（固定レスポンス403）で返す。ALBで落とす場合、APIGWとVPC Linkまでは通過するので、そこまでの料金やスロットリングの枠は消費する。'},
 resp:{n:'レスポンス',c:'#888780',g:2,nodes:[],ip:'',d:'往路を逆順にたどって返る。図では往路から14pxずらした別レーンを通る。形は往路と同じなので、どのリクエストの応答かを目で追える。'}
 };
@@ -147,12 +147,12 @@ const t1=document.getElementById('t1').checked,t2=document.getElementById('t2').
 const viaWaf=u=>{mv('waf',R[u]);hd('waf',.35);};
 const toShared=()=>{mv('map',R.wc);hd('map',.2);mv('shr',R.cs);hd('shr',.25);fn(()=>S.shr++);mv('link',R.sv);hd('link',.1);mv('link',R.vbs);hd('link',.3);mv('tgt',R.bc);hd('tgt',.3);resp('resp');};
 const toAdmin=leak=>{mv('map',R.wc);hd('map',.2);mv('adm',R.ca);hd('adm',.25);fn(()=>{S.adm++;if(leak)S.adminLeak++;});mv('link',R.av);hd('link',.1);mv('link',R.vba);hd('link',.3);mv('tgt',R.ba);hd('tgt',.3);resp('resp');};
-if(kind==='pub_api'){viaWaf('u1');toShared();out='一般ユーザー GET /items → 共通アプリ 200';}
-else if(kind==='int_api'){viaWaf('u2');toShared();out='社内ユーザー GET /items → 共通アプリ 200';}
+if(kind==='pub_api'){viaWaf('u1');toShared();out='一般ユーザー GET /items → 一般アプリ 200';}
+else if(kind==='int_api'){viaWaf('u2');toShared();out='社内ユーザー GET /items → 一般アプリ 200';}
 else if(kind==='int_admin'){viaWaf('u2');toAdmin(false);out='社内ユーザー GET /admin/users → 管理アプリ 200';}
 else if(kind==='pub_admin'){viaWaf('u1');if(t2){toAdmin(true);out='一般ユーザー GET /admin/users → 管理アプリ 200（不正到達）';}else{hd('deny',.25);fn(()=>S.wafd++);resp('deny');out='一般ユーザー GET /admin/users → WAFで403';}}
 else{mv('direct',R.u3);mv('direct',R.es);hd('direct',.2);mv('direct',R.sv);hd('direct',.1);mv('direct',R.vbs);hd('direct',.3);
-if(t1){fn(()=>S.leak++);mv('direct',R.bc);hd('direct',.3);resp('direct');out='直接アクセス（XFF偽装） GET /{stage}/items → 共通アプリ 200（すり抜け）';}
+if(t1){fn(()=>S.leak++);mv('direct',R.bc);hd('direct',.3);resp('direct');out='直接アクセス（XFF偽装） GET /{stage}/items → 一般アプリ 200（すり抜け）';}
 else{hd('deny',.25);fn(()=>S.albd++);resp('deny');out='直接アクセス GET /{stage}/items → ALBで403（XFFにWAFのIPなし）';}}
 return{ops,out};}
 const SEQ=['pub_api','int_admin','pub_api','pub_admin','int_api','direct'];

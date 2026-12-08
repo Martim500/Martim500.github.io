@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><style>
+<title>Data Firehose の扱い方: 2つの入口と全件バックアップ</title><style>
 /* ===== 図解共通スタイル(5つの図解で同じ内容。変えるときは全ファイルをそろえる) ===== */
 :root{--page:#fff;--surface-1:#fff;--surface-2:#fff;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--text-muted:#86868b;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#0066cc;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:-apple-system,system-ui,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){:root{--page:#000;--surface-1:#111;--surface-2:#000;--text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-muted:#86868b;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.08);--bg-accent:#0c2a47;--text-accent:#2997ff;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}}
@@ -62,30 +62,26 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 #fig .th{font-size:12px}#fig .ts{font-size:11px}
 </style></head><body><main>
 <a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
-<h1>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</h1>
-<p class="sr-only">Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</p>
+<h1>Data Firehose の扱い方: 2つの入口と全件バックアップ</h1>
+<p class="lead">Data Firehose にログを入れる2つの経路（CloudWatch Logs のサブスクリプションフィルター経由と、AWS サービスからの直接送信）と、HTTP エンドポイントへ送りながら全件を S3 にバックアップする設定を動かして見せる図解です。</p>
 <div class="legend" style="margin-bottom:2px">形 = 1件ごとのログレコード（配信先に届くまで同じ形。複製されても同じ形）、色 = 今いる処理段階、四角 = エラーの記録</div>
-<div class="legend">線: 灰の実線 = 本流（送信先へ）、緑 = バックアップ（S3 へ全件）、赤の破線 = 配信失敗（エラー出力へ）、灰の破線 = エラーの記録（ログストリームへ）</div>
-<svg id="fig" class="fig" viewBox="0 0 680 400" role="img"><title>パターン②　監視サービスと S3 の両方に全件送る（Aurora と Network Firewall）</title><desc>Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、それぞれの Firehose から監視サービスと S3 の両方へ全件配信される様子を動きで示す図</desc>
+<div class="legend">線: 灰の実線 = 本流（送信先へ）、緑 = バックアップ（S3 へ）、赤の破線 = 配信失敗（エラー出力へ）、灰の破線 = エラーの記録（CloudWatch Logs へ）</div>
+<svg id="fig" class="fig" viewBox="0 0 680 400" role="img"><title>Data Firehose の扱い方: 2つの入口と全件バックアップ</title><desc>アプリのログはロググループとサブスクリプションフィルターを経て、AWS サービスのログは直接、それぞれの Firehose に入り、HTTP エンドポイントと S3 の両方へ全件配信される様子を示す図</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect x="6" y="6" width="556" height="382" rx="10" fill="none" stroke="var(--border-strong)" stroke-width="0.8" stroke-dasharray="5 4"/>
 <text class="ts" x="14" y="20">AWS クラウド</text>
 <rect x="14" y="26" width="542" height="356" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.6" stroke-dasharray="4 4"/>
-<text class="ts" x="22" y="40">リージョン（ap-northeast-1）</text>
-<rect x="22" y="50" width="118" height="290" rx="6" fill="none" stroke="var(--border-strong)" stroke-width="0.6" stroke-dasharray="4 4"/>
-<text class="ts" x="28" y="64">VPC（簡略化）</text>
+<text class="ts" x="22" y="40">リージョン</text>
 <g id="lines"></g><g id="nodes"></g><g id="pk"></g>
 </svg>
 <div class="ctl">
 <label><input type="checkbox" id="auto" checked> 自動発生</label>
-
 <button id="pause">一時停止</button><button id="rs0">最初から</button>
 <span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:90px"><span id="spdv">1.0倍</span>
 </div>
 <div class="ctl">
-<label><input type="checkbox" id="tMON"> 監視サービスへの配信失敗（受け口 URL を不正に）</label>
+<label><input type="checkbox" id="tHTTP"> HTTP エンドポイントへの配信失敗（URL を不正な値に）</label>
 <label><input type="checkbox" id="tS3"> S3 への書き込みを拒否（IAM で PutObject を拒否）</label>
-
 <button id="b24">24時間経過させる</button>
 <button id="reset">カウントをリセット</button>
 </div>
@@ -93,54 +89,53 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 <div id="log"></div>
 <div id="cards"></div>
 <div id="det">段階カードをクリックすると、その段階の説明を表示します。</div>
-<a class="back" href="/diagrams/firehose-aurora-log-3patterns/">関連: 3パターンの全体図（Aurora のログ3種類）</a><br>
+<a class="back" href="/diagrams/firehose-delivery-patterns/">関連: Data Firehose の扱い方: 配信先とバックアップの3パターン</a><br>
 <a class="back" href="/diagrams/" style="margin-top:8px">図解一覧へ</a>
 </main>
 <script>
-const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',mon:'#378ADD',bk:'#1D9E75',monretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
+const C={emit:'#888780',sub:'#7F77DD',fh:'#BA7517',s3main:'#639922',http:'#378ADD',bk:'#1D9E75',httpretry:'#D4537E',errout:'#E24B4A',held:'#D85A30',lost:'#5F5E5A',errlog:'#B4B2A9'};
 const ST={
-emit:{n:'ログの出力',g:'正規経路',nodes:['aur','nfw'],d:'送信元は2つ。Aurora は IAM 認証エラーログを CloudWatch Logs のロググループへ出す。Network Firewall は Alert ログを CloudWatch Logs を通さず、Firehose へ直接送る。送信元が違うだけで、Firehose から先の流れはどちらも同じパターン②。',m:'Aurora: aurora-cluster\nNetwork Firewall: network-firewall（Firehose へ直接送信）'},
-sub:{n:'ロググループとサブスクリプションフィルター',g:'正規経路',nodes:['lg'],d:'Aurora 側だけにある段階。IAM 認証エラーのロググループから、サブスクリプションフィルターが全件を Firehose へ渡す（保持7日）。Network Firewall 側にはこの段階がない。',m:'/aws/rds/cluster/aurora-cluster/iam-db-auth-error\nfilter-iam-auth-error-to-monitor（全件）\nロール: role-logs-to-firehose'},
-fh:{n:'Firehose で受信・バッファ',g:'正規経路',nodes:['fha','fhb'],d:'送信元ごとに Firehose が1本ずつある。受け取ったレコードをバッファしてから、監視サービスへの本配信と S3 へのバックアップの両方に回す。Lambda 変換・レコード形式の変換・動的パーティショニングは無効。待ち時間は縮めて表している。',m:'firehose-iam-auth-error\nfirehose-nfw-alert\n実行ロール: role-firehose-to-s3\n暗号化: Firehose = AWS 所有のキー / S3 = SSE-S3'},
-mon:{n:'監視サービスへ配信（送信先）',g:'正規経路',nodes:['tp'],d:'送信先はサードパーティ監視サービスの HTTP エンドポイント。2本の Firehose が同じ送信先に届ける。API キーは Secrets Manager から取る。',m:'送信先: 監視サービスのログ取り込み用 HTTP エンドポイント\nAPI キー: secret-monitor-api-key'},
-bk:{n:'S3 へバックアップ（全件）',g:'バックアップ',nodes:['s3a','s3b'],d:'ソースレコードのバックアップが「すべて」なので、監視サービスへの配信結果に関係なく、全件を S3 のバックアッププレフィックスへ書く。バケットは送信元ごとに別。バックアップの書き込みエラーは専用のログストリーム（〜-backup）に記録される。',m:'bucket-iam-auth-error-logs\n  iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/HH/\nbucket-nfw-logs\n  alert/network-firewall/yyyy/MM/dd/HH/'},
-monretry:{n:'監視サービスへの再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'監視サービスへの配信に失敗すると、Firehose は再試行期間（60秒、図では短縮）のあいだ再送を続ける。それでも届かなければ、S3 のエラー出力プレフィックスへ退避する。この動作は AWS ドキュメントの記述にもとづいて描いている。',m:'再試行期間: 60秒'},
-errout:{n:'エラー出力プレフィックスへ退避',g:'失敗・退避',nodes:['s3a','s3b'],d:'監視サービスへの配信に失敗したレコードは、バックアップと同じバケットのエラー出力プレフィックスに入る。パターン②では、バックアッププレフィックスとエラー出力プレフィックスの両方に実際にデータが出る。同じレコードがバックアップ側とエラー出力側の両方に残る点に注意。',m:'errors/iam-db-auth-error/<出元リソース名>/yyyy/MM/dd/error-output-type/\nerrors/alert/network-firewall/yyyy/MM/dd/error-output-type/'},
-held:{n:'S3 書き込み失敗で保持・再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'S3 への書き込みそのものが失敗すると（IAM で拒否、バケットがない等）、Firehose はデータを手元に持ったまま最大24時間再試行する。レコード本体は保存されず、エラーの内容だけがログストリームに出る。トグルを戻すと、保持中のレコードが再送される想定で描いている。このトグルだけは、S3 へ書く時点で評価している。',m:'最大保持: 24時間（図では「24時間経過させる」ボタンで再現）'},
-lost:{n:'24時間経過で消失',g:'失敗・退避',nodes:['fha','fhb'],d:'24時間以内に S3 への書き込みが復旧しなければ、データは消える。監視サービスには届いていても、S3 のバックアップは欠ける。',m:''},
-errlog:{n:'エラーの記録（ログストリーム）',g:'ログ',nodes:['sta','stb'],d:'Firehose ごとに、本配信用とバックアップ用の2本のログストリームを持つ（保持400日）。監視サービスへの配信エラーは本配信用に、S3 へのバックアップ書き込みエラーはバックアップ用に記録される。四角はレコード本体ではなくエラーの記録。',m:'ロググループ: /firehose/delivery-errors\nfirehose-iam-auth-error ／ …-backup\nfirehose-nfw-alert ／ firehose-nfw-alert-backup'}
+emit:{n:'ログの出力',g:'正規経路',nodes:['src1','src2'],d:'Firehose への入れ方は大きく2通り。上は、アプリが CloudWatch Logs のロググループに書いたログを、サブスクリプションフィルターで Firehose に渡す経路。下は、AWS サービスやアプリが Firehose に直接書き込む経路。AWS WAF、Network Firewall、VPC フローログなどは、ログの送信先に Firehose を直接指定できる。Firehose から先は、どちらの入口でも同じように動く。',m:'上: アプリ → CloudWatch Logs → サブスクリプションフィルター → Firehose\n下: AWS サービス → Firehose（直接送信）'},
+sub:{n:'ロググループとサブスクリプションフィルター',g:'正規経路',nodes:['lg'],d:'上の経路だけにある段階。サブスクリプションフィルターが、条件に合うログを Firehose へ渡す。CloudWatch Logs から届くデータは gzip 圧縮され、複数のログイベントが1レコードにまとまっている。下の経路にはこの段階がなく、送ったデータがそのまま Firehose に入る。Firehose 側のソース設定は、どちらも Direct PUT になる。',m:'フィルターパターン: 空（全件）、"ERROR" など\nIAM ロール: CloudWatch Logs から Firehose への書き込み'},
+fh:{n:'Firehose で受信・バッファ',g:'正規経路',nodes:['fha','fhb'],d:'入口ごとに Firehose ストリームを1本ずつ用意する。受け取ったレコードをバッファしてから、HTTP エンドポイントへの本配信と、S3 へのバックアップの両方に回す。待ち時間は図では縮めている。',m:'ソース: Direct PUT\nバッファ: サイズと間隔のどちらか早いほう\nS3 バックアップ: すべてのデータ（AllData）'},
+http:{n:'HTTP エンドポイントへ配信（送信先）',g:'正規経路',nodes:['tp'],d:'送信先は HTTP エンドポイント。監視サービスやログ分析サービスの取り込み口を指定する。2本の Firehose が同じ送信先に届けてもよい。アクセスキーは Secrets Manager に保存して参照できる。',m:'送信先: https://logs.example.com/ingest（例）\nアクセスキー: Secrets Manager から取得'},
+bk:{n:'S3 へバックアップ（全件）',g:'バックアップ',nodes:['s3a','s3b'],d:'S3 バックアップを「すべてのデータ」にしているので、HTTP エンドポイントへの配信結果に関係なく、全件を S3 にも書く。送信先のサービス側でデータを失っても、S3 から調べ直したり再投入したりできる。バケットを入口ごとに分けると、権限や保存期間を別々に決めやすい。',m:'バックアッププレフィックス: backup/!{timestamp:yyyy/MM/dd/HH}/\nエラー出力プレフィックス: errors/!{firehose:error-output-type}/!{timestamp:yyyy/MM/dd}/'},
+httpretry:{n:'HTTP エンドポイントへの再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'HTTP エンドポイントが応答しない、またはエラーを返すと、Firehose は設定した再試行期間のあいだ再送を続ける。それでも届かなければ、そのレコードを S3 のエラー出力プレフィックスへ退避する。図では再試行期間を短く縮めている。',m:'再試行期間: 0〜7200秒で設定'},
+errout:{n:'エラー出力プレフィックスへ退避',g:'失敗・退避',nodes:['s3a','s3b'],d:'HTTP エンドポイントに届かなかったレコードは、バックアップと同じバケットのエラー出力プレフィックス（http-endpoint-failed）に入る。「すべてのデータ」をバックアップしているときは、同じレコードがバックアップ側とエラー出力側の両方に残ることがある。',m:'errors/http-endpoint-failed/yyyy/MM/dd/…'},
+held:{n:'S3 書き込み失敗で保持・再試行',g:'失敗・退避',nodes:['fha','fhb'],d:'S3 への書き込みそのものが失敗すると（IAM で拒否された、バケットがない等）、Firehose はデータを持ったまま最大24時間再試行する。エラーの内容は CloudWatch Logs に記録される。トグルを戻すと、保持中のレコードが再送される。このトグルだけは、S3 へ書く時点で評価している。',m:'最大保持: 24時間（図では「24時間経過させる」ボタンで再現）'},
+lost:{n:'24時間経過で消失',g:'失敗・退避',nodes:['fha','fhb'],d:'24時間以内に S3 への書き込みが復旧しなければ、データは失われる。HTTP エンドポイントには届いていても、S3 のバックアップは欠ける。',m:''},
+errlog:{n:'エラーの記録（CloudWatch Logs）',g:'ログ',nodes:['sta','stb'],d:'エラーログを有効にすると、配信エラーが CloudWatch Logs に記録される。送信先への配信エラーは DestinationDelivery、S3 バックアップの書き込みエラーは BackupDelivery のログストリームに入る。四角はレコード本体ではなく、エラーの記録を表す。',m:'ロググループ: /aws/kinesisfirehose/<Firehose ストリーム名>（コンソールで作った場合）\nログストリーム: DestinationDelivery / BackupDelivery'}
 };
 const N={
-aur:{x:30,y:75,w:100,h:50,c:'emit',t:['Aurora','aurora-cluster'],o:'a'},
-nfw:{x:30,y:265,w:100,h:50,c:'emit',t:['Network Firewall','network-firewall'],o:'n'},
-lg:{x:160,y:75,w:110,h:50,c:'sub',t:['IAM 認証エラー','ロググループ']},
-fha:{x:300,y:78,w:100,h:44,c:'fh',t:['Firehose','iam-auth-error']},
-fhb:{x:300,y:268,w:100,h:44,c:'fh',t:['Firehose','nfw-alert']},
-sta:{x:295,y:138,w:110,h:36,c:'errlog',t:['本配信用','バックアップ用'],sm:1,rows:1},
-stb:{x:295,y:328,w:110,h:36,c:'errlog',t:['本配信用','バックアップ用'],sm:1,rows:1},
-s3a:{x:435,y:115,w:90,h:56,c:'bk',t:['S3','IAM 認証']},
-s3b:{x:435,y:305,w:90,h:56,c:'bk',t:['S3','nfw-logs']},
-tp:{x:577,y:165,w:90,h:60,c:'mon',t:['サードパーティ','監視サービス','外部'],dash:1}
+src1:{x:30,y:75,w:100,h:50,c:'emit',t:['アプリ','ログを出力'],o:'a'},
+src2:{x:30,y:265,w:100,h:50,c:'emit',t:['AWS サービス','直接送信'],o:'b'},
+lg:{x:160,y:75,w:110,h:50,c:'sub',t:['ロググループ','サブスクリプション']},
+fha:{x:300,y:78,w:100,h:44,c:'fh',t:['Firehose A','ログ経由']},
+fhb:{x:300,y:268,w:100,h:44,c:'fh',t:['Firehose B','直接送信']},
+sta:{x:295,y:138,w:110,h:36,c:'errlog',t:['本配信','バックアップ'],sm:1,rows:1},
+stb:{x:295,y:328,w:110,h:36,c:'errlog',t:['本配信','バックアップ'],sm:1,rows:1},
+s3a:{x:435,y:115,w:90,h:56,c:'bk',t:['S3 A','バックアップ']},
+s3b:{x:435,y:305,w:90,h:56,c:'bk',t:['S3 B','バックアップ']},
+tp:{x:577,y:165,w:90,h:60,c:'http',t:['HTTP','エンドポイント','外部'],dash:1}
 };
 const TXT=[[215,282,'直接送信']];
 const L=[['m',[[130,100],[160,100]]],['m',[[270,100],[300,100]]],['m',[[130,290],[300,290]]],
 ['m',[[400,90],[600,90],[600,165]]],['b',[[400,107],[425,107],[425,130],[435,130]]],['f',[[400,117],[415,117],[415,155],[435,155]]],
 ['m',[[400,280],[620,280],[620,225]]],['b',[[400,297],[425,297],[425,320],[435,320]]],['f',[[400,307],[415,307],[415,345],[435,345]]],
 ['e',[[335,122],[335,138]]],['e',[[365,122],[365,138]]],['e',[[335,312],[335,328]]],['e',[[365,312],[365,328]]]];
-const R={aur_lg:[[80,100],[215,100]],lg_fh:[[215,100],[350,100]],nfw_fh:[[80,290],[350,290]],
+const R={src1_lg:[[80,100],[215,100]],lg_fh:[[215,100],[350,100]],src2_fh:[[80,290],[350,290]],
 a_tp:[[350,100],[350,90],[600,90],[600,195]],a_bk:[[350,100],[350,107],[425,107],[425,130],[480,130]],a_err:[[350,100],[350,117],[415,117],[415,155],[480,155]],
 b_tp:[[350,290],[350,280],[620,280],[620,195]],b_bk:[[350,290],[350,297],[425,297],[425,320],[480,320]],b_err:[[350,290],[350,307],[415,307],[415,345],[480,345]],
 e_am:[[350,100],[335,111],[335,147]],e_ab:[[350,100],[365,111],[365,165]],e_bm:[[350,290],[335,301],[335,337]],e_bb:[[350,290],[365,301],[365,355]]};
-const SEG0='a',AUTO=['a','n'];
-const STATS=(n,h)=>`処理中 ${n} ｜ 監視サービス ${S.mon} ｜ S3: バックアップ ${S.bk} / エラー出力 ${S.errout} ｜ 保持中 ${h} ｜ 消失 ${S.lost} ｜ エラー記録 ${S.errlog}`;
+const SEG0='a',AUTO=['a','b'];
+const STATS=(n,h)=>`処理中 ${n} ｜ HTTP ${S.http} ｜ S3: バックアップ ${S.bk} / エラー出力 ${S.errout} ｜ 保持中 ${h} ｜ 消失 ${S.lost} ｜ エラー記録 ${S.errlog}`;
 const mv=(s,pts)=>({k:'mv',s,pts}),hd=(s,n,sec)=>({k:'hd',s,pt:Array.isArray(n)?n:cen(n),sec}),spawn=f=>({k:'fn',f}),gate=e=>({k:'gate',e}),end=(res,cat)=>({k:'end',res,cat});
-function send(type){const sh=nextShape();const monF=tog('tMON');
-const a=type==='a',x=a?'a':'b',fh=a?'fha':'fhb',s3=a?'s3a':'s3b',lbl=a?'Aurora IAM 認証エラー':'Network Firewall Alert';
-const pre=a?'iam-db-auth-error/…':'alert/network-firewall/…',epre=a?'errors/iam-db-auth-error/…':'errors/alert/network-firewall/…';
-const s=a?[hd('emit','aur',0.3),mv('emit',R.aur_lg),hd('sub','lg',0.3),mv('sub',R.lg_fh)]:[hd('emit','nfw',0.3),mv('emit',R.nfw_fh)];
-s.push(hd('fh',fh,0.5),spawn(()=>mk(sh,[gate('e_'+x+'b'),mv('bk',R[x+'_bk']),hd('bk',s3,0.3),end('S3 '+pre+' にバックアップ','bk')],lbl+'（バックアップ）')));
-if(monF)s.push(hd('monretry',fh,1.2),spawn(()=>sq('e_'+x+'m')),gate('e_'+x+'m'),mv('errout',R[x+'_err']),hd('errout',s3,0.3),end('S3 '+epre+' に退避','errout'));
-else s.push(mv('mon',R[x+'_tp']),hd('mon','tp',0.3),end('監視サービスに配信','mon'));
+function send(type){const sh=nextShape();const httpF=tog('tHTTP');
+const a=type==='a',x=a?'a':'b',fh=a?'fha':'fhb',s3=a?'s3a':'s3b',lbl=a?'アプリのログ（ロググループ経由）':'AWS サービスのログ（直接送信）';
+const s=a?[hd('emit','src1',0.3),mv('emit',R.src1_lg),hd('sub','lg',0.3),mv('sub',R.lg_fh)]:[hd('emit','src2',0.3),mv('emit',R.src2_fh)];
+s.push(hd('fh',fh,0.5),spawn(()=>mk(sh,[gate('e_'+x+'b'),mv('bk',R[x+'_bk']),hd('bk',s3,0.3),end('S3 backup/… にバックアップ','bk')],lbl+'（バックアップ）')));
+if(httpF)s.push(hd('httpretry',fh,1.2),spawn(()=>sq('e_'+x+'m')),gate('e_'+x+'b'),mv('errout',R[x+'_err']),hd('errout',s3,0.3),end('S3 errors/http-endpoint-failed/… に退避','errout'));
+else s.push(mv('http',R[x+'_tp']),hd('http','tp',0.3),end('HTTP エンドポイントに配信','http'));
 mk(sh,s,lbl)}
 
 const NS='http://www.w3.org/2000/svg';
@@ -149,7 +144,7 @@ const gL=document.getElementById('lines'),gN=document.getElementById('nodes'),gP
 const LS={m:{s:'var(--text-muted)'},b:{s:'#1D9E75'},f:{s:'#E24B4A',d:'4 3'},e:{s:'var(--text-muted)',d:'2 3'}};
 L.forEach(([k,p])=>{const st=LS[k];const a={points:p.map(q=>q.join(',')).join(' '),fill:'none',stroke:st.s,'stroke-width':1,'marker-end':'url(#arrow)'};if(st.d)a['stroke-dasharray']=st.d;el('polyline',a,gL)});
 (TXT||[]).forEach(([x,y,s])=>{const t=el('text',{x,y,'text-anchor':'middle',class:'ts'},gL);t.textContent=s});
-const RAMP={emit:'c-gray',sub:'c-purple',fh:'c-amber',s3main:'c-green',mon:'c-blue',bk:'c-teal',errout:'c-red',errlog:'c-gray'};
+const RAMP={emit:'c-gray',sub:'c-purple',fh:'c-amber',s3main:'c-green',http:'c-blue',bk:'c-teal',errout:'c-red',errlog:'c-gray'};
 const cen=k=>[N[k].x+N[k].w/2,N[k].y+N[k].h/2];
 let sel=null,paused=false;
 for(const k in N){const n=N[k];const g=el('g',{class:RAMP[n.c]},gN);
@@ -164,7 +159,7 @@ const SH=['star','heart','tri','dia','cross','hex','itri'],SHJ={star:'星',heart
 function poly(n,r1,r2,rot){let s='';const m=r2?n*2:n;for(let i=0;i<m;i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/m;s+=(i?'L':'M')+(r*Math.cos(a)).toFixed(2)+','+(r*Math.sin(a)).toFixed(2)}return s+'Z'}
 const SD={star:poly(5,7.5,3.2,-Math.PI/2),heart:'M0,6 C-8,0 -6,-7 0,-3 C6,-7 8,0 0,6Z',tri:'M0,-7L6.5,5L-6.5,5Z',dia:'M0,-7.5L6,0L0,7.5L-6,0Z',cross:'M-2.2,-6.5H2.2V-2.2H6.5V2.2H2.2V6.5H-2.2V2.2H-6.5V-2.2H-2.2Z',hex:poly(6,6.5,0,0),itri:'M0,7L6.5,-5L-6.5,-5Z',sq:'M-4.5,-4.5H4.5V4.5H-4.5Z'};
 let P=[],pid=0,shapeI=0,procCnt=0,segA=SEG0,speed=1,acc=0,autoI=0;
-let S={s3main:0,bk:0,errout:0,mon:0,lost:0,errlog:0};const recent=[];
+let S={s3main:0,bk:0,errout:0,http:0,lost:0,errlog:0};const recent=[];
 const nextShape=()=>SH[shapeI++%7];
 function mk(shape,steps,label){const p={id:pid++,shape,steps,i:0,t:0,label,stage:'emit',pos:null,op:1};
 const f=steps.find(s=>s.pts||s.pt);p.pos=(f.pts?f.pts[0]:f.pt).slice();

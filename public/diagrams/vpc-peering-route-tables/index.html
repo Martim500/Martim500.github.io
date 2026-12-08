@@ -70,7 +70,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 <a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
 <h1>マルチVPC構成のピアリング接続とルートテーブル</h1>
 <div class="legend"><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,-8.5L2.1,-2.9L8.1,-2.6L3.4,1.1L5,6.9L0,3.6L-5,6.9L-3.4,1.1L-8.1,-2.6L-2.1,-2.9Z" fill="var(--text-secondary)"/></svg><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,6.5C-10,-0.5 -5.5,-9 0,-3.8C5.5,-9 10,-0.5 0,6.5Z" fill="var(--text-secondary)"/></svg><span>形 = 1件ごとのリクエスト（応答で戻るまで同じ形）、色 = 今いる処理段階。VPCをクリックで1件送信。</span></div>
-<h2 class="sr-only">マルチVPC構成のピアリング接続とルートテーブル。multi1からmulti4の各環境のフロントとバックのVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内と共通VPCにつながる。</h2>
+<h2 class="sr-only">マルチVPC構成のピアリング接続とルートテーブル。環境AからDの各環境のWeb VPC と App VPCのVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内と共有VPCにつながる。</h2>
 <style>
 .sec{border-top:0.5px solid var(--border);padding-top:8px;margin:8px 0}
 .sec h3{font-size:14px;font-weight:500;margin:0 0 6px}
@@ -89,25 +89,25 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 </style>
 <svg id="sv" class="fig" viewBox="0 0 680 452" role="img">
 <title>マルチVPC構成のピアリング接続とルートテーブル</title>
-<desc>各環境のフロントVPCとバックVPCは、ルートテーブルで経路を引いてピアリング接続を通り、環境内の相手VPCと共通VPCにつながる。合計12本のピアリング接続。</desc>
+<desc>各環境のWeb VPCとApp VPCは、ルートテーブルで経路を引いてピアリング接続を通り、環境内の相手VPCと共有VPCにつながる。合計12本のピアリング接続。</desc>
 <rect x="8" y="8" width="664" height="436" rx="12" fill="none" stroke="var(--border-strong)" stroke-dasharray="5 4" stroke-width="0.8"/>
 <text class="ts" x="20" y="28">マルチVPC構成 / ap-northeast-1　R = リクエスター、A = アクセプター、RT = ルートテーブル</text>
 <g id="bands"></g>
 <g id="links" fill="none" stroke-width="1" opacity="0.7"></g>
-<g class="c-teal usr" id="n-op" onclick="vpcClick('o',0)"><rect x="530" y="40" width="130" height="392" rx="8" stroke-width="0.5"/><text class="th" x="585" y="228" text-anchor="middle" dominant-baseline="central">共通VPC</text><text class="ts" x="585" y="244" text-anchor="middle" dominant-baseline="central">10.0.0.0/16</text></g>
+<g class="c-teal usr" id="n-op" onclick="vpcClick('o',0)"><rect x="530" y="40" width="130" height="392" rx="8" stroke-width="0.5"/><text class="th" x="585" y="228" text-anchor="middle" dominant-baseline="central">共有VPC</text><text class="ts" x="585" y="244" text-anchor="middle" dominant-baseline="central">10.0.0.0/16</text></g>
 <g id="nodes"></g>
 <g id="dots"></g>
 </svg>
 <div style="font-size:12px;color:var(--text-secondary);margin-top:4px">VPCをクリックで1件送信、pcxで接続の詳細、RTでその環境のルートテーブルを表示。サブネットと未構築のVPCは省略。</div>
 <div class="ctl">
 <label><input type="checkbox" id="auto" checked>自動発生</label>
-<span class="seg" id="dseg">宛先 <button data-d="peer" class="on">同環境の相手VPC</button><button data-d="ops">共通VPC</button><button data-d="x">別環境のVPC</button></span>
+<span class="seg" id="dseg">宛先 <button data-d="peer" class="on">同環境の相手VPC</button><button data-d="ops">共有VPC</button><button data-d="x">別環境のVPC</button></span>
 <button id="pp" style="min-width:76px">一時停止</button>
 <button id="rs0">最初から</button>
 <span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:100px"><span id="spdv" style="min-width:34px">1.0倍</span>
 </div>
 <div class="ctl">
-<label><input type="checkbox" id="t1">別環境宛てのルートを共通VPC経由で足す</label>
+<label><input type="checkbox" id="t1">別環境宛てのルートを共有VPC経由で足す</label>
 <button id="rs">カウントをリセット</button>
 </div>
 <div id="stat"></div>
@@ -118,17 +118,17 @@ input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
 <div id="det">段階カードかpcxをクリックすると、説明を表示します。</div>
 <script>
 const REDUCE=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-const ENV=[0,1,2,3].map(i=>({n:'multi'+(i+1),N:i+1}));
+const ENV=[0,1,2,3].map(i=>({n:'環境'+'ABCD'[i],k:'abcd'[i],N:i+1}));
 const CF=i=>'10.'+(i+1)+'1.0.0/16',CM=i=>'10.'+(i+1)+'2.0.0/16',CO='10.0.0.0/16';
 const HF=i=>'10.'+(i+1)+'1.1.10',HM=i=>'10.'+(i+1)+'2.1.10',HA=i=>'10.'+(i+1)+'2.3.10',HB='10.0.1.10';
-const PT={fm:{s:'front-back',rq:'front',ac:'back'},fo:{s:'front-common',rq:'front',ac:'共通'},mo:{s:'back-common',rq:'back',ac:'共通'}};
-const pname=(i,t)=>ENV[i].n+'-vpcpeer-'+PT[t].s+'-01';
+const PT={fm:{s:'web-app',rq:'Web',ac:'App'},fo:{s:'web-shared',rq:'Web',ac:'共有'},mo:{s:'app-shared',rq:'App',ac:'共有'}};
+const pname=(i,t)=>'pcx-'+ENV[i].k+'-'+PT[t].s;
 const ST={
-rt:{n:'ルートテーブル参照',c:'#7F77DD',g:0,nodes:['RT'],ip:'',d:'送信元サブネットのルートテーブルで宛先CIDRに一致する行を引き、ターゲットのpcxを選ぶ。ピアリングは張るだけでは使えず、両側のルートテーブルに相手CIDR宛ての行が要る。バックの protected にも共通VPC宛ての行があるので、共通VPCからAuroraへの接続に応答が返る。'},
-pfm:{n:'ピアリング front-back',c:'#378ADD',g:0,nodes:['n-pfm0','n-pfm1','n-pfm2','n-pfm3'],ip:'multiN-vpcpeer-front-back-01\nR: フロントVPC / A: バックVPC（環境ごとに1本、計4本）',d:'同じ環境の フロントVPC と バックVPC を直接つなぐピアリング接続。ルートテーブルでこの接続がターゲットに選ばれた通信だけが相手VPCに届く。'},
-pop:{n:'ピアリング 共通VPC向け',c:'#1D9E75',g:0,nodes:['n-pfo0','n-pfo1','n-pfo2','n-pfo3','n-pmo0','n-pmo1','n-pmo2','n-pmo3','n-op'],ip:'multiN-vpcpeer-front-common-01（R: front / A: 共通）\nmultiN-vpcpeer-back-common-01（R: back / A: 共通）\n（環境ごとに2本、計8本）',d:'各環境のフロントとバックから共通VPCへ1本ずつ張る。接続先は同じ共通VPCでも、ピアリングは2つのVPCの1対1なので環境ごとに別の接続になり、共通VPCは8本をアクセプターとして受ける。共通VPCのルートテーブルは1つで、8本分の行がまとまって入る。'},
-dst:{n:'宛先VPCで処理',c:'#BA7517',g:0,nodes:[],ip:'',d:'宛先VPCのリソース（ECS、Aurora、踏み台など）で処理する。応答は宛先側のルートテーブルにある戻りの行で、同じpcxを通って返る。'},
-drop:{n:'破棄（ルートなし / 非推移）',c:'#E24B4A',g:1,nodes:[],ip:'例: 10.11.1.10（multi1 front） → 10.22.1.10（multi2 back）',d:'別環境のCIDR宛ての行は無く、一致するのは 0.0.0.0/0（NAT Gateway）だけなので、相手VPCには届かない。共通VPC経由の行を足しても、VPCピアリングは推移的ルーティングをしないので共通VPCで止まる。環境の分離はこの性質で保たれる。'},
+rt:{n:'ルートテーブル参照',c:'#7F77DD',g:0,nodes:['RT'],ip:'',d:'送信元サブネットのルートテーブルで宛先CIDRに一致する行を引き、ターゲットのpcxを選ぶ。ピアリングは張るだけでは使えず、両側のルートテーブルに相手CIDR宛ての行が要る。App VPC の DB サブネット用ルートテーブル（app-rtb-db）にも共有VPC宛ての行があるので、共有VPCから DB への接続に応答が返る。'},
+pfm:{n:'ピアリング web-app',c:'#378ADD',g:0,nodes:['n-pfm0','n-pfm1','n-pfm2','n-pfm3'],ip:'pcx-<環境>-web-app\nR: Web VPC / A: App VPC（環境ごとに1本、計4本）',d:'同じ環境の Web VPC と App VPC を直接つなぐピアリング接続。ルートテーブルでこの接続がターゲットに選ばれた通信だけが相手VPCに届く。'},
+pop:{n:'ピアリング 共有VPC向け',c:'#1D9E75',g:0,nodes:['n-pfo0','n-pfo1','n-pfo2','n-pfo3','n-pmo0','n-pmo1','n-pmo2','n-pmo3','n-op'],ip:'pcx-<環境>-web-shared（R: Web / A: 共有）\npcx-<環境>-app-shared（R: App / A: 共有）\n（環境ごとに2本、計8本）',d:'各環境の Web VPC と App VPC から共有VPCへ1本ずつ張る。接続先は同じ共有VPCでも、ピアリングは2つのVPCの1対1なので環境ごとに別の接続になり、共有VPCは8本をアクセプターとして受ける。共有VPCのルートテーブルは1つで、8本分の行がまとまって入る。'},
+dst:{n:'宛先VPCで処理',c:'#BA7517',g:0,nodes:[],ip:'',d:'宛先VPCのリソース（アプリ、DB、踏み台サーバーなど）で処理する。応答は宛先側のルートテーブルにある戻りの行で、同じpcxを通って返る。'},
+drop:{n:'破棄（ルートなし / 非推移）',c:'#E24B4A',g:1,nodes:[],ip:'例: 10.11.1.10（環境A Web） → 10.22.1.10（環境B App）',d:'別環境のCIDR宛ての行は無く、一致するのは 0.0.0.0/0（NAT Gateway）だけなので、相手VPCには届かない。共有VPC経由の行を足しても、VPCピアリングは推移的ルーティングをしないので共有VPCで止まる。環境の分離はこの性質で保たれる。'},
 resp:{n:'応答',c:'#888780',g:2,nodes:[],ip:'',d:'往路を逆順にたどり、同じpcxを通って返る。図では往路から14pxずらした別レーンを通る。'}
 };
 const GN=['正規経路','破棄','応答'];
@@ -143,16 +143,16 @@ ENV.forEach((e,i)=>{const y0=Y0(i),cy=CY(i);
 bands.insertAdjacentHTML('beforeend','<rect x="20" y="'+y0+'" width="495" height="92" rx="8" fill="none" stroke="var(--border-strong)" stroke-dasharray="4 4" stroke-width="0.6"/><text class="th" x="30" y="'+(y0+20)+'">'+e.n+'</text>');
 [['fm1','#378ADD'],['fm2','#378ADD'],['fo1','#1D9E75'],['fo2','#1D9E75'],['mo1','#1D9E75'],['mo2','#1D9E75']].forEach(([k,c])=>{const p=document.createElementNS(NS,'polyline');p.setAttribute('points',R[k](i).map(a=>a.join(',')).join(' '));p.setAttribute('stroke',c);lk.appendChild(p);});
 nodes.insertAdjacentHTML('beforeend',
-'<g class="c-blue usr" id="n-f'+i+'" onclick="vpcClick(\'f\','+i+')"><rect x="40" y="'+(y0+38)+'" width="130" height="44" rx="6" stroke-width="0.5"/><text class="th" x="90" y="'+(y0+52)+'" text-anchor="middle" dominant-baseline="central">フロントVPC</text><text class="ts" x="90" y="'+(y0+70)+'" text-anchor="middle" dominant-baseline="central">'+CF(i)+'</text></g>'+
-'<g class="c-blue usr" id="n-m'+i+'" onclick="vpcClick(\'m\','+i+')"><rect x="285" y="'+(y0+38)+'" width="140" height="44" rx="6" stroke-width="0.5"/><text class="th" x="'+MX+'" y="'+(y0+52)+'" text-anchor="middle" dominant-baseline="central">バックVPC</text><text class="ts" x="'+MX+'" y="'+(y0+70)+'" text-anchor="middle" dominant-baseline="central">'+CM(i)+'</text></g>'+
+'<g class="c-blue usr" id="n-f'+i+'" onclick="vpcClick(\'f\','+i+')"><rect x="40" y="'+(y0+38)+'" width="130" height="44" rx="6" stroke-width="0.5"/><text class="th" x="90" y="'+(y0+52)+'" text-anchor="middle" dominant-baseline="central">Web VPC</text><text class="ts" x="90" y="'+(y0+70)+'" text-anchor="middle" dominant-baseline="central">'+CF(i)+'</text></g>'+
+'<g class="c-blue usr" id="n-m'+i+'" onclick="vpcClick(\'m\','+i+')"><rect x="285" y="'+(y0+38)+'" width="140" height="44" rx="6" stroke-width="0.5"/><text class="th" x="'+MX+'" y="'+(y0+52)+'" text-anchor="middle" dominant-baseline="central">App VPC</text><text class="ts" x="'+MX+'" y="'+(y0+70)+'" text-anchor="middle" dominant-baseline="central">'+CM(i)+'</text></g>'+
 chip('n-rf'+i,FC,cy,i,'frt')+chip('n-rm'+i,MC,cy,i,'mrt')+chip('n-ro'+i,OC,cy,i,'ort')+
 pcx('n-pfm'+i,'c-blue',PFX,cy,i,'fm')+pcx('n-pfo'+i,'c-teal',PX,y0+16,i,'fo')+pcx('n-pmo'+i,'c-teal',PX,cy,i,'mo')+
 lab(176,cy-6,'R','start')+lab(279,cy-6,'A','end')+lab(143,y0+31,'R','end')+lab(526,y0+12,'A','end')+lab(429,cy-6,'R','start')+lab(526,cy-6,'A','end'));});
 function tables(i){const t1=document.getElementById('t1').checked,nx=(i+1)%4;
-const fr=[[CF(i),'local'],[CM(i),'pcx front-back'],[CO,'pcx front-common'],['0.0.0.0/0','NAT Gateway']];if(t1)fr.push([CM(nx),'pcx front-common（追加）']);
-const mr=[[CM(i),'local'],[CF(i),'pcx front-back'],[CO,'pcx back-common'],['0.0.0.0/0','NAT Gateway']];if(t1)mr.push([CF(nx),'pcx back-common（追加）']);
-const or=[[CO,'local']];ENV.forEach((e,k)=>{or.push([CF(k),e.n+' front-common']);or.push([CM(k),e.n+' back-common']);});or.push(['0.0.0.0/0','NAT Gateway']);
-return[{id:'frt',nm:'front-rtb-private（'+ENV[i].n+' front）',rows:fr},{id:'mrt',nm:'back-rtb-private（'+ENV[i].n+' back）',rows:mr},{id:'mpt',nm:'back-rtb-protected（'+ENV[i].n+' back）',rows:[[CM(i),'local'],[CO,'pcx back-common']]},{id:'ort',nm:'common-rtb-private（共通VPC）',rows:or}];}
+const fr=[[CF(i),'local'],[CM(i),'pcx web-app'],[CO,'pcx web-shared'],['0.0.0.0/0','NAT Gateway']];if(t1)fr.push([CM(nx),'pcx web-shared（追加）']);
+const mr=[[CM(i),'local'],[CF(i),'pcx web-app'],[CO,'pcx app-shared'],['0.0.0.0/0','NAT Gateway']];if(t1)mr.push([CF(nx),'pcx app-shared（追加）']);
+const or=[[CO,'local']];ENV.forEach((e,k)=>{or.push([CF(k),e.n+' web-shared']);or.push([CM(k),e.n+' app-shared']);});or.push(['0.0.0.0/0','NAT Gateway']);
+return[{id:'frt',nm:'web-rtb（'+ENV[i].n+' Web）',rows:fr},{id:'mrt',nm:'app-rtb（'+ENV[i].n+' App）',rows:mr},{id:'mpt',nm:'app-rtb-db（'+ENV[i].n+' App）',rows:[[CM(i),'local'],[CO,'pcx app-shared']]},{id:'ort',nm:'shared-rtb（共有VPC）',rows:or}];}
 let rtEnv=0;
 function renderRt(){document.getElementById('rts').innerHTML=tables(rtEnv).map(t=>'<div class="rtb" id="tb-'+t.id+'"><div class="nm">'+t.nm+'</div><div class="r" style="font-family:var(--font-sans)"><span>送信先</span><span>ターゲット</span></div>'+t.rows.map((r,k)=>'<div class="r'+(r[1].indexOf('追加')>=0?' add':'')+(t.id==='ort'&&(k===1+2*rtEnv||k===2+2*rtEnv)?' cur':'')+'" id="r-'+t.id+'-'+k+'"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>').join('')+'</div>').join('');
 document.querySelectorAll('#eseg button').forEach((b,k)=>b.classList.toggle('on',k===rtEnv));}
@@ -161,7 +161,7 @@ document.querySelectorAll('#eseg button').forEach((b,k)=>b.onclick=()=>{rtEnv=k;
 renderRt();
 function flash(i,tb,k,bad){if(tb!=='ort'&&i!==rtEnv)return;const el=document.getElementById('r-'+tb+'-'+k);if(!el)return;const c=bad?'miss':'hit';el.classList.add(c);setTimeout(()=>el.classList.remove(c),800);}
 function showRt(i,tb){rtEnv=i;renderRt();const t=document.getElementById('tb-'+tb);if(t){t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1500);}document.getElementById('rts').scrollIntoView({block:'nearest'});}
-document.getElementById('plist').innerHTML='<h3>ピアリング接続</h3><div class="row hd"><span>接続名</span><span>R（リクエスター）</span><span>A（アクセプター）</span></div>'+ENV.map((e,i)=>['fm','fo','mo'].map(t=>'<div class="row" id="pl-'+t+i+'" onclick="showPcx('+i+',\''+t+'\')"><span>'+pname(i,t)+'</span><span>'+e.n+' '+PT[t].rq+'</span><span>'+(PT[t].ac==='共通'?'共通VPC':e.n+' '+PT[t].ac)+'</span></div>').join('')).join('');
+document.getElementById('plist').innerHTML='<h3>ピアリング接続</h3><div class="row hd"><span>接続名</span><span>R（リクエスター）</span><span>A（アクセプター）</span></div>'+ENV.map((e,i)=>['fm','fo','mo'].map(t=>'<div class="row" id="pl-'+t+i+'" onclick="showPcx('+i+',\''+t+'\')"><span>'+pname(i,t)+'</span><span>'+e.n+' '+PT[t].rq+'</span><span>'+(PT[t].ac==='共有'?'共有VPC':e.n+' '+PT[t].ac)+'</span></div>').join('')).join('');
 const poly=(n,r1,r2,rot)=>{let s='';for(let i=0;i<n*(r2?2:1);i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/(n*(r2?2:1));s+=(i?'L':'M')+(Math.cos(a)*r).toFixed(2)+','+(Math.sin(a)*r).toFixed(2);}return s+'Z';};
 const SH=[poly(5,8.5,3.6,-Math.PI/2),'M0,6.5C-10,-0.5 -5.5,-9 0,-3.8C5.5,-9 10,-0.5 0,6.5Z','M0,-7.5L7.5,6L-7.5,6Z','M0,-8.5L7,0L0,8.5L-7,0Z','M-2.6,-7.5H2.6V-2.6H7.5V2.6H2.6V7.5H-2.6V2.6H-7.5V-2.6H-2.6Z',poly(6,7.2,0,0),'M0,7.5L7.5,-6L-7.5,-6Z'];
 function off(p,d){const q=[];for(const pt of p){const l=q[q.length-1];if(!l||l[0]!==pt[0]||l[1]!==pt[1])q.push(pt);}const r=[q[0]];for(let i=1;i<q.length-1;i++){const a=r[r.length-1],b=q[i],c=q[i+1];if((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0])!==0)r.push(b);}r.push(q[q.length-1]);const nm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;return[-dy/L,dx/L]};return r.map((pt,i)=>{let n;if(i===0)n=nm(r[0],r[1]);else if(i===r.length-1)n=nm(r[i-1],r[i]);else{const a=nm(r[i-1],r[i]),b=nm(r[i],r[i+1]);n=[a[0]+b[0],a[1]+b[1]];}return[pt[0]+n[0]*d,pt[1]+n[1]*d];});}
@@ -175,13 +175,13 @@ const fn=f=>ops.push({k:'fn',f});
 const resp=()=>{fn(()=>S.ok++);ops.push(mvop('resp',off(tr,14).reverse()));};
 const via=(st,a,b)=>{mv(st,a);hd(st,.2);mv(st,b);};
 const t1=document.getElementById('t1').checked;
-if(kind==='fm'){fn(()=>flash(i,'frt',1));at('rt',[FC,CY(i)],.35);via('pfm',R.fm1(i),R.fm2(i));hd('dst',.3);fn(()=>flash(i,'mrt',1));resp();out=e.n+' front '+HF(i)+' → back '+HM(i)+' via pcx front-back 到達';}
-else if(kind==='mf'){fn(()=>flash(i,'mrt',1));at('rt',[MC,CY(i)],.35);via('pfm',R.mf1(i),R.mf2(i));hd('dst',.3);fn(()=>flash(i,'frt',1));resp();out=e.n+' back '+HM(i)+' → front '+HF(i)+' via pcx front-back 到達';}
-else if(kind==='fo'){fn(()=>flash(i,'frt',2));at('rt',[FC,CY(i)],.35);via('pop',R.fo1(i),R.fo2(i));hd('dst',.3);fn(()=>flash(i,'ort',1+2*i));resp();out=e.n+' front '+HF(i)+' → 共通 '+HB+' via pcx front-common 到達';}
-else if(kind==='mo'){fn(()=>flash(i,'mrt',2));at('rt',[MC,CY(i)],.35);via('pop',R.mo1(i),R.mo2(i));hd('dst',.3);fn(()=>flash(i,'ort',2+2*i));resp();out=e.n+' back '+HM(i)+' → 共通 '+HB+' via pcx back-common 到達';}
-else if(kind==='om'){fn(()=>flash(i,'ort',2+2*i));at('rt',[OC,CY(i)],.35);via('pop',R.om1(i),R.om2(i));hd('dst',.35);fn(()=>flash(i,'mpt',1));resp();out='踏み台 '+HB+' → '+e.n+' Aurora '+HA(i)+' via pcx back-common 到達（戻りは protected の行）';}
-else if(kind==='fx'){if(t1){fn(()=>flash(i,'frt',4));at('rt',[FC,CY(i)],.35);via('pop',R.fo1(i),R.fo2(i));hd('drop',.6);out=e.n+' front '+HF(i)+' → '+ne.n+' back '+HM(nx)+' 共通VPCで破棄（非推移）';}else{fn(()=>flash(i,'frt',3,true));at('rt',[FC,CY(i)],.35);hd('drop',.6);out=e.n+' front '+HF(i)+' → '+ne.n+' back '+HM(nx)+' 相手VPC宛ての行なしで届かない';}fn(()=>S.drop++);}
-else{if(t1){fn(()=>flash(i,'mrt',4));at('rt',[MC,CY(i)],.35);via('pop',R.mo1(i),R.mo2(i));hd('drop',.6);out=e.n+' back '+HM(i)+' → '+ne.n+' front '+HF(nx)+' 共通VPCで破棄（非推移）';}else{fn(()=>flash(i,'mrt',3,true));at('rt',[MC,CY(i)],.35);hd('drop',.6);out=e.n+' back '+HM(i)+' → '+ne.n+' front '+HF(nx)+' 相手VPC宛ての行なしで届かない';}fn(()=>S.drop++);}
+if(kind==='fm'){fn(()=>flash(i,'frt',1));at('rt',[FC,CY(i)],.35);via('pfm',R.fm1(i),R.fm2(i));hd('dst',.3);fn(()=>flash(i,'mrt',1));resp();out=e.n+' Web '+HF(i)+' → App '+HM(i)+' via pcx web-app 到達';}
+else if(kind==='mf'){fn(()=>flash(i,'mrt',1));at('rt',[MC,CY(i)],.35);via('pfm',R.mf1(i),R.mf2(i));hd('dst',.3);fn(()=>flash(i,'frt',1));resp();out=e.n+' App '+HM(i)+' → Web '+HF(i)+' via pcx web-app 到達';}
+else if(kind==='fo'){fn(()=>flash(i,'frt',2));at('rt',[FC,CY(i)],.35);via('pop',R.fo1(i),R.fo2(i));hd('dst',.3);fn(()=>flash(i,'ort',1+2*i));resp();out=e.n+' Web '+HF(i)+' → 共有 '+HB+' via pcx web-shared 到達';}
+else if(kind==='mo'){fn(()=>flash(i,'mrt',2));at('rt',[MC,CY(i)],.35);via('pop',R.mo1(i),R.mo2(i));hd('dst',.3);fn(()=>flash(i,'ort',2+2*i));resp();out=e.n+' App '+HM(i)+' → 共有 '+HB+' via pcx app-shared 到達';}
+else if(kind==='om'){fn(()=>flash(i,'ort',2+2*i));at('rt',[OC,CY(i)],.35);via('pop',R.om1(i),R.om2(i));hd('dst',.35);fn(()=>flash(i,'mpt',1));resp();out='踏み台 '+HB+' → '+e.n+' DB '+HA(i)+' via pcx app-shared 到達（戻りは app-rtb-db の行）';}
+else if(kind==='fx'){if(t1){fn(()=>flash(i,'frt',4));at('rt',[FC,CY(i)],.35);via('pop',R.fo1(i),R.fo2(i));hd('drop',.6);out=e.n+' Web '+HF(i)+' → '+ne.n+' App '+HM(nx)+' 共有VPCで破棄（非推移）';}else{fn(()=>flash(i,'frt',3,true));at('rt',[FC,CY(i)],.35);hd('drop',.6);out=e.n+' Web '+HF(i)+' → '+ne.n+' App '+HM(nx)+' 相手VPC宛ての行なしで届かない';}fn(()=>S.drop++);}
+else{if(t1){fn(()=>flash(i,'mrt',4));at('rt',[MC,CY(i)],.35);via('pop',R.mo1(i),R.mo2(i));hd('drop',.6);out=e.n+' App '+HM(i)+' → '+ne.n+' Web '+HF(nx)+' 共有VPCで破棄（非推移）';}else{fn(()=>flash(i,'mrt',3,true));at('rt',[MC,CY(i)],.35);hd('drop',.6);out=e.n+' App '+HM(i)+' → '+ne.n+' Web '+HF(nx)+' 相手VPC宛ての行なしで届かない';}fn(()=>S.drop++);}
 return{ops,out};}
 const SEQ=[['fm',0],['fo',1],['mo',2],['om',3],['fx',0],['mf',3]];
 let seqI=0,shI=0,opsI=0,P=[],paused=REDUCE,spd=1,acc=0,sel=null,last=null,dest='peer',LOG=[];
@@ -192,9 +192,9 @@ function vpcClick(t,i){let k;if(t==='o'){k='om';i=opsI++%4;}else if(t==='f')k=de
 function clearHl(){document.querySelectorAll('#sv g[id^="n-"] rect').forEach(r=>r.style.strokeWidth='');document.querySelectorAll('#plist .row').forEach(r=>r.classList.remove('on'));}
 function showPcx(i,t){sel=null;document.querySelectorAll('.card').forEach(c=>c.classList.remove('on'));clearHl();
 const id={fm:'n-pfm',fo:'n-pfo',mo:'n-pmo'}[t]+i;document.querySelector('#'+id+' rect').style.strokeWidth='2.5';document.getElementById('pl-'+t+i).classList.add('on');
-const rq=t==='mo'?'バックVPC '+CM(i):'フロントVPC '+CF(i),ac=t==='fm'?'バックVPC '+CM(i):'共通VPC'+CO;
-const rt={fm:'front-rtb-private: '+CM(i)+' → この接続\nback-rtb-private: '+CF(i)+' → この接続',fo:'front-rtb-private: '+CO+' → この接続\ncommon-rtb-private: '+CF(i)+' → この接続',mo:'back-rtb-private: '+CO+' → この接続\nback-rtb-protected: '+CO+' → この接続\ncommon-rtb-private: '+CM(i)+' → この接続'}[t];
-document.getElementById('det').innerHTML='<div style="font-weight:500">'+pname(i,t)+'</div><div>'+(t==='fm'?'環境内のフロントとバック をつなぐ接続。':'共通VPCへの接続。共通VPC側から見ると、同じ相手でも環境ごとに別の接続として並ぶ。')+'接続と両側のルートは '+ENV[i].n+' のスタックが持つ。</div><div class="ip">R（リクエスター）: '+rq+'\nA（アクセプター）: '+ac+'\n'+rt+'</div>';}
+const rq=t==='mo'?'App VPC '+CM(i):'Web VPC '+CF(i),ac=t==='fm'?'App VPC '+CM(i):'共有VPC'+CO;
+const rt={fm:'web-rtb: '+CM(i)+' → この接続\napp-rtb: '+CF(i)+' → この接続',fo:'web-rtb: '+CO+' → この接続\nshared-rtb: '+CF(i)+' → この接続',mo:'app-rtb: '+CO+' → この接続\napp-rtb-db: '+CO+' → この接続\nshared-rtb: '+CM(i)+' → この接続'}[t];
+document.getElementById('det').innerHTML='<div style="font-weight:500">'+pname(i,t)+'</div><div>'+(t==='fm'?'環境内のWeb VPC と App VPC をつなぐ接続。':'共有VPCへの接続。共有VPC側から見ると、同じ相手でも環境ごとに別の接続として並ぶ。')+'</div><div class="ip">R（リクエスター）: '+rq+'\nA（アクセプター）: '+ac+'\n'+rt+'</div>';}
 function addLog(p){LOG.unshift({si:p.si,c:ST[p.lastSt].c,out:p.out});LOG=LOG.slice(0,4);document.getElementById('log').innerHTML=LOG.map(l=>'<div><svg width="18" height="18" viewBox="-9 -9 18 18"><path d="'+SH[l.si]+'" fill="'+l.c+'"/></svg><span>'+l.out+'</span></div>').join('');}
 function step(p,dt){let rem=dt;const v=150;while(rem>0){const op=p.ops[p.i];if(!op)return false;if(op.k==='fn'){op.f();p.i++;continue;}p.st=op.st;if(op.st!=='resp')p.lastSt=op.st;if(op.k==='hd'){p.t+=rem;if(p.t>=op.s){rem=p.t-op.s;p.t=0;p.i++;}else rem=0;}else{p.d+=rem*v;if(p.d>=op.L){rem=op.L>0?(p.d-op.L)/v:rem;p.d=0;const e=op.pts[op.pts.length-1];p.x=e[0];p.y=e[1];p.i++;}else{let j=1;while(op.cum[j]<p.d)j++;const a=op.pts[j-1],b=op.pts[j],f=(p.d-op.cum[j-1])/((op.cum[j]-op.cum[j-1])||1);p.x=a[0]+(b[0]-a[0])*f;p.y=a[1]+(b[1]-a[1])*f;rem=0;}}}
 while(p.ops[p.i]&&p.ops[p.i].k==='fn'){p.ops[p.i].f();p.i++;}return p.i<p.ops.length;}
@@ -219,7 +219,7 @@ for(const p of P){c[p.st]++;const e=p.el;const m=sel&&p.st===sel;const sc=m?1.4:
 e.setAttribute('transform','translate('+p.x.toFixed(1)+','+p.y.toFixed(1)+') scale('+sc+')');e.setAttribute('fill',ST[p.st].c);
 if(sel){e.setAttribute('opacity',m?1:0.1);e.setAttribute('stroke',m?'var(--text-primary)':'none');e.setAttribute('stroke-width',m?1.2:0);}else{e.setAttribute('opacity',1);e.setAttribute('stroke','var(--surface-2)');e.setAttribute('stroke-width',0.8);}}
 for(const k in ST)cnt[k].textContent=c[k];
-document.getElementById('stat').textContent='ピアリング 12本（front-back 4 / 共通VPC向け 8） | 処理中 '+P.length+' | 到達 '+S.ok+' | 破棄 '+S.drop;
+document.getElementById('stat').textContent='ピアリング 12本（web-app 4 / 共有VPC向け 8） | 処理中 '+P.length+' | 到達 '+S.ok+' | 破棄 '+S.drop;
 requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 </script>

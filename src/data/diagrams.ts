@@ -22,26 +22,26 @@ export interface Diagram {
 
 export const diagrams: Diagram[] = [
   {
-    slug: 'firehose-aurora-log-3patterns',
+    slug: 'firehose-delivery-patterns',
     title: {
-      ja: 'Data Firehose 配信3パターン(Aurora のログ3種類)',
-      en: 'Three Data Firehose delivery patterns for three kinds of Aurora logs',
+      ja: 'Data Firehose の扱い方: 配信先とバックアップの3パターン',
+      en: 'Working with Data Firehose: three patterns for destinations and backup',
     },
     summary: {
-      ja: 'Aurora の全クエリログ、IAM 認証エラー、エラーログが、それぞれ別の Firehose を通って S3 とサードパーティ監視サービスへ届く様子を動かして示す図解。監視サービスへの配信失敗、S3 への書き込み拒否、24時間経過でのデータ消失も切り替えて確認できる。',
-      en: 'An animated diagram of three kinds of Aurora logs (all queries, IAM auth errors, and errors) flowing through separate Firehose streams to S3 and a third-party monitoring service. You can also toggle delivery failures, denied S3 writes, and data loss after 24 hours.',
+      ja: 'CloudWatch Logs のログを Data Firehose で送るときの3つの設定(S3 だけに送る、HTTP エンドポイントと S3 に全件送る、失敗分だけ S3 に残す)を並べて動かす図解。HTTP エンドポイントへの配信失敗、S3 への書き込み拒否、Lambda 変換の失敗、24時間経過でのデータ消失も切り替えて確認できる。',
+      en: 'An animated diagram comparing three Data Firehose setups for CloudWatch Logs: S3 only, HTTP endpoint plus a full S3 backup, and HTTP endpoint with only failed records kept in S3. You can also toggle HTTP delivery failures, denied S3 writes, Lambda transformation failures, and data loss after 24 hours.',
     },
     date: '2026-12',
   },
   {
-    slug: 'firehose-pattern2-aurora-nfw',
+    slug: 'firehose-sources-and-backup',
     title: {
-      ja: 'Firehose パターン②: 監視サービスと S3 の両方に全件送る(Aurora と Network Firewall)',
-      en: 'Firehose pattern 2: sending every record to both a monitoring service and S3 (Aurora and Network Firewall)',
+      ja: 'Data Firehose の扱い方: 2つの入口と全件バックアップ',
+      en: 'Working with Data Firehose: two ways in and a full S3 backup',
     },
     summary: {
-      ja: 'Aurora の IAM 認証エラーログと Network Firewall の Alert ログが、Firehose から監視サービスへの本配信と S3 へのバックアップの両方に全件流れる様子を動かして示す図解。配信失敗時にエラー出力プレフィックスへ退避する流れも確認できる。',
-      en: 'An animated diagram of Aurora IAM auth error logs and Network Firewall alert logs sent by Firehose to a monitoring service while every record is also backed up to S3. It also shows how failed deliveries are moved to the error output prefix.',
+      ja: 'Data Firehose にログを入れる2つの経路(CloudWatch Logs のサブスクリプションフィルター経由と、AWS サービスからの直接送信)と、HTTP エンドポイントへ送りながら全件を S3 にバックアップする設定を動かして示す図解。配信に失敗したレコードがエラー出力プレフィックスへ退避する流れも確認できる。',
+      en: 'An animated diagram of two ways to get logs into Data Firehose (through a CloudWatch Logs subscription filter, or sent directly by an AWS service) and a setup that delivers to an HTTP endpoint while backing up every record to S3. It also shows failed records being moved to the error output prefix.',
     },
     date: '2026-12',
   },
@@ -52,8 +52,8 @@ export const diagrams: Diagram[] = [
       en: 'Peering connections and route tables in a multi-VPC setup',
     },
     summary: {
-      ja: 'multi1からmulti4の各環境のフロントVPCとバックVPCが、ルートテーブルで経路を引き、ピアリング接続を通って環境内の相手VPCと共通VPCにつながる様子を動かして示す図解。別環境宛ての通信が届かない理由(推移的ルーティングをしない)も確認できる。',
-      en: 'An animated diagram of front and back VPCs in four environments (multi1 to multi4) looking up route tables and reaching the peer VPC in the same environment and a common VPC over peering connections. It also shows why traffic to another environment does not get through (no transitive routing).',
+      ja: '環境AからDの各環境の Web VPC と App VPC が、ルートテーブルで経路を引き、ピアリング接続を通って環境内の相手VPCと共有VPCにつながる様子を動かして示す図解。別環境宛ての通信が届かない理由(推移的ルーティングをしない)も確認できる。',
+      en: 'An animated diagram of Web and App VPCs in four environments (A to D) looking up route tables and reaching the peer VPC in the same environment and a shared VPC over peering connections. It also shows why traffic to another environment does not get through (no transitive routing).',
     },
     date: '2026-11',
   },
