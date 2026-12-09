@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EVENT NAME 20XX | デザインサンプル</title>
+<style>
+:root{
+  --blue:#2b3cf0;
+  --coral:#ff5b3a;
+  --yellow:#ffd43b;
+  --pink:#ffb3d1;
+  --cream:#fff6e6;
+  --ink:#141414;
+  --sans:"Arial Black","Helvetica Neue","Arial","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic","Noto Sans JP",system-ui,sans-serif;
+  --body:"Helvetica Neue","Arial","Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","YuGothic","Noto Sans JP",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --pad:clamp(16px,4vw,56px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);background:var(--cream);color:var(--ink);line-height:1.8;overflow-x:hidden}
+a{color:inherit}
+svg{display:block}
+
+.back{font-size:12px;padding:10px var(--pad);background:var(--ink);color:#d8d8d8}
+.back a{color:#d8d8d8}
+
+/* ヘッダー */
+header.site{position:sticky;top:0;z-index:50;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px var(--pad);background:var(--cream);border-bottom:3px solid var(--ink)}
+.logo{font-family:var(--sans);font-weight:900;font-size:20px;letter-spacing:-.02em;text-decoration:none;display:flex;align-items:center;gap:8px}
+.logo i{width:18px;height:18px;border-radius:50%;background:var(--coral);box-shadow:10px 0 0 var(--blue)}
+.logo i{margin-right:10px}
+nav.gnav ul{display:flex;gap:6px;list-style:none}
+nav.gnav a{display:block;text-decoration:none;font-weight:700;font-size:13px;padding:6px 14px;border:2px solid var(--ink);border-radius:999px;background:#fff;transition:transform .15s,box-shadow .15s}
+nav.gnav a:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--ink)}
+nav.gnav a.ticket{background:var(--yellow)}
+
+/* ヒーロー */
+.hero{position:relative;background:var(--blue);color:var(--cream);padding:clamp(40px,7vw,88px) var(--pad) clamp(56px,8vw,96px);overflow:hidden;border-bottom:3px solid var(--ink)}
+.hero .date{position:relative;z-index:2;font-family:var(--mono);font-size:clamp(13px,1.6vw,16px);letter-spacing:.06em;display:flex;flex-wrap:wrap;gap:8px 20px}
+.hero .date b{background:var(--yellow);color:var(--ink);padding:0 8px}
+.hero h1{font-family:var(--sans);font-weight:900;font-size:clamp(64px,17vw,260px);line-height:.82;letter-spacing:-.05em;margin-top:24px;position:relative;z-index:2}
+.hero h1 span{display:block}
+.hero h1 .o{color:var(--yellow)}
+.hero h1 .y{color:var(--pink);font-size:.55em;letter-spacing:-.03em}
+.hero p.lead{max-width:30em;margin-top:28px;font-size:15px;position:relative;z-index:2}
+.hero .cta{display:inline-block;margin-top:28px;font-family:var(--sans);font-weight:900;font-size:18px;text-decoration:none;background:var(--coral);color:var(--ink);border:3px solid var(--ink);padding:14px 32px;border-radius:999px;box-shadow:6px 6px 0 var(--ink);transition:transform .15s,box-shadow .15s;position:relative;z-index:2}
+.hero .cta:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--ink)}
+.shapes{position:absolute;inset:0;pointer-events:none}
+.shape{position:absolute;will-change:transform}
+.s1{width:clamp(160px,26vw,380px);aspect-ratio:1;border-radius:50%;background:var(--coral);right:-4%;top:8%}
+.s2{width:clamp(120px,18vw,260px);aspect-ratio:1;background:var(--yellow);right:22%;bottom:-8%;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.s3{width:clamp(90px,12vw,170px);aspect-ratio:1;background:var(--pink);right:6%;bottom:14%;border-radius:24px}
+.s4{width:clamp(120px,16vw,220px);height:clamp(28px,3vw,40px);background:var(--cream);right:14%;top:56%;border-radius:999px}
+.sticker{position:absolute;right:clamp(16px,6vw,96px);top:clamp(24px,5vw,64px);width:clamp(110px,13vw,170px);aspect-ratio:1;z-index:3;animation:spin 18s linear infinite}
+.sticker text{font-family:var(--mono);font-size:11px;font-weight:700}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 流れる帯 */
+.ticker{background:var(--yellow);border-bottom:3px solid var(--ink);overflow:hidden;padding:10px 0}
+.ticker.rev{background:var(--coral)}
+.ticker-track{display:flex;width:max-content;animation:tick 26s linear infinite}
+.ticker.rev .ticker-track{animation-direction:reverse}
+.ticker span{font-family:var(--sans);font-weight:900;font-size:clamp(22px,3vw,34px);letter-spacing:-.02em;padding-right:32px;white-space:nowrap}
+.ticker span::after{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--ink);margin-left:32px;vertical-align:middle}
+@keyframes tick{to{transform:translateX(-50%)}}
+
+/* セクション共通 */
+section{padding:clamp(64px,10vw,128px) var(--pad);border-bottom:3px solid var(--ink)}
+.inner{max-width:1160px;margin:0 auto}
+.h2{font-family:var(--sans);font-weight:900;font-size:clamp(44px,8vw,112px);line-height:.9;letter-spacing:-.04em}
+.h2 small{display:inline-block;vertical-align:middle;font-family:var(--body);font-size:13px;font-weight:700;letter-spacing:.1em;background:var(--ink);color:var(--cream);padding:2px 10px;border-radius:999px;margin-left:12px;transform:translateY(-.6em)}
+
+/* WHAT */
+.what{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(32px,5vw,72px);align-items:center}
+.what p.big{font-size:clamp(20px,2.4vw,28px);font-weight:700;line-height:1.6;margin-top:28px}
+.what p.text{margin-top:20px;font-size:15px;max-width:34em}
+.what-visual{aspect-ratio:1;background:var(--pink);border:3px solid var(--ink);border-radius:32px;position:relative;overflow:hidden;box-shadow:10px 10px 0 var(--ink)}
+.what-visual svg{width:100%;height:100%}
+
+/* 登壇者 */
+.speaker{background:var(--yellow)}
+.speaker-card{display:grid;grid-template-columns:auto 1fr;gap:clamp(24px,4vw,56px);align-items:center;margin-top:40px;background:var(--cream);border:3px solid var(--ink);border-radius:28px;padding:clamp(20px,3vw,40px);box-shadow:8px 8px 0 var(--ink)}
+.avatar{width:clamp(120px,16vw,200px);aspect-ratio:1;border-radius:50%;border:3px solid var(--ink);background:var(--blue);overflow:hidden}
+.speaker-card h3{font-family:var(--sans);font-weight:900;font-size:clamp(24px,3vw,36px);letter-spacing:-.02em;line-height:1.2}
+.speaker-card .role{font-family:var(--mono);font-size:12px;margin-top:6px}
+.speaker-card p{margin-top:14px;font-size:14px}
+
+/* タイムテーブル */
+.tabs{display:flex;gap:10px;margin-top:40px;flex-wrap:wrap}
+.tabs button{font-family:var(--sans);font-weight:900;font-size:18px;padding:10px 24px;border:3px solid var(--ink);border-radius:999px;background:#fff;cursor:pointer;transition:background .2s,transform .15s,box-shadow .15s}
+.tabs button[aria-selected="true"]{background:var(--blue);color:var(--cream);box-shadow:4px 4px 0 var(--ink);transform:translate(-2px,-2px)}
+.tabs button small{font-family:var(--body);font-size:12px;font-weight:700;margin-left:8px}
+.day{margin-top:24px;border-top:3px solid var(--ink)}
+.day[hidden]{display:none}
+.slot{display:grid;grid-template-columns:150px 1fr auto;gap:20px;align-items:center;padding:18px 0;border-bottom:2px dashed var(--ink)}
+.slot time{font-family:var(--mono);font-size:15px;font-weight:700}
+.slot h3{font-size:18px;line-height:1.5}
+.slot p{font-size:13px;color:#555}
+.slot .room{font-family:var(--mono);font-size:12px;font-weight:700;border:2px solid var(--ink);border-radius:999px;padding:2px 12px;white-space:nowrap}
+.slot .room.a{background:var(--pink)}
+.slot .room.b{background:var(--yellow)}
+.slot .room.c{background:#b9e3ff}
+
+/* コラボ */
+.pairs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:40px}
+.pair{border:3px solid var(--ink);border-radius:20px;padding:20px;background:#fff;display:flex;align-items:center;gap:12px;transition:transform .2s,box-shadow .2s,background .2s}
+.pair:hover{transform:translate(-3px,-3px);box-shadow:5px 5px 0 var(--ink);background:var(--yellow)}
+.pair .dot{flex:none;width:36px;height:36px;border-radius:50%;border:2px solid var(--ink)}
+.pair b{font-size:14px}
+.pair .x{font-family:var(--sans);font-weight:900;color:var(--coral)}
+
+/* 出展者 */
+.exhibitors{background:var(--blue);color:var(--cream)}
+.names{display:flex;flex-wrap:wrap;gap:10px;margin-top:40px}
+.names span{border:2px solid var(--cream);border-radius:999px;padding:6px 16px;font-size:14px;font-weight:700;transition:background .2s,color .2s}
+.names span:hover{background:var(--yellow);color:var(--ink);border-color:var(--yellow)}
+
+/* キーワード */
+.keywords{background:var(--cream);padding-block:clamp(48px,8vw,96px)}
+.kw{list-style:none}
+.kw li{font-family:var(--sans);font-weight:900;font-size:clamp(48px,12vw,180px);line-height:1;letter-spacing:-.05em;border-bottom:3px solid var(--ink);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:default;transition:color .2s,padding .3s}
+.kw li small{font-family:var(--body);font-size:clamp(12px,1.4vw,16px);font-weight:700;letter-spacing:.05em}
+.kw li:nth-child(1):hover{color:var(--coral);padding-left:24px}
+.kw li:nth-child(2):hover{color:var(--blue);padding-left:24px}
+.kw li:nth-child(3):hover{color:#e04a95;padding-left:24px}
+.kw li:nth-child(4):hover{color:#c79800;padding-left:24px}
+
+/* チケット */
+.tickets{background:var(--coral)}
+.ticket-card{margin-top:40px;display:grid;grid-template-columns:1fr auto;background:var(--cream);border:3px solid var(--ink);border-radius:24px;overflow:hidden;box-shadow:10px 10px 0 var(--ink)}
+.ticket-main{padding:clamp(24px,4vw,48px)}
+.ticket-main .row{display:grid;grid-template-columns:100px 1fr;gap:8px 16px;margin-top:20px;font-size:15px}
+.ticket-main .row dt{font-family:var(--mono);font-weight:700;font-size:13px}
+.ticket-main h3{font-family:var(--sans);font-weight:900;font-size:clamp(28px,4vw,48px);letter-spacing:-.03em;line-height:1}
+.ticket-stub{border-left:3px dashed var(--ink);padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;background:var(--yellow);position:relative}
+.ticket-stub::before,.ticket-stub::after{content:"";position:absolute;left:-18px;width:32px;height:32px;border-radius:50%;background:var(--coral);border:3px solid var(--ink)}
+.ticket-stub::before{top:-18px}.ticket-stub::after{bottom:-18px}
+.ticket-stub .price{font-family:var(--sans);font-weight:900;font-size:40px;letter-spacing:-.03em}
+.ticket-stub a{font-family:var(--sans);font-weight:900;text-decoration:none;background:var(--ink);color:var(--cream);padding:12px 28px;border-radius:999px;transition:background .2s,color .2s}
+.ticket-stub a:hover{background:var(--blue)}
+.ticket-stub small{font-size:11px}
+
+footer.site{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:28px var(--pad);font-size:12px}
+
+/* 表示アニメーション */
+.pop{opacity:0;transform:translateY(40px) scale(.97);transition:opacity .7s ease,transform .7s cubic-bezier(.3,1.5,.5,1)}
+.pop.is-in{opacity:1;transform:none}
+
+@media (max-width:860px){
+  nav.gnav li:not(:last-child){display:none}
+  .what{grid-template-columns:1fr}
+  .what-visual{max-width:420px}
+  .speaker-card{grid-template-columns:1fr;justify-items:start}
+  .slot{grid-template-columns:1fr auto;gap:4px 12px}
+  .slot time{grid-column:1/-1}
+  .pairs{grid-template-columns:1fr}
+  .ticket-card{grid-template-columns:1fr}
+  .ticket-stub{border-left:0;border-top:3px dashed var(--ink)}
+  .ticket-stub::before,.ticket-stub::after{display:none}
+  .sticker{top:auto;bottom:24px;width:96px}
+  .s1{top:auto;bottom:30%;right:-18%}
+  .s4{display:none}
+  .kw li small{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .pop{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<div class="back"><a href="/works/">作成サイト一覧へ</a></div>
+
+<header class="site">
+  <a class="logo" href="#top"><i></i>EVENT NAME</a>
+  <nav class="gnav" aria-label="ページ内">
+    <ul>
+      <li><a href="#about">About</a></li>
+      <li><a href="#schedule">Schedule</a></li>
+      <li><a href="#partners">Partners</a></li>
+      <li><a class="ticket" href="#tickets">Tickets</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="shapes" aria-hidden="true">
+      <div class="shape s1" data-speed=".25"></div>
+      <div class="shape s2" data-speed=".45"></div>
+      <div class="shape s3" data-speed=".15"></div>
+      <div class="shape s4" data-speed=".35"></div>
+    </div>
+    <svg class="sticker" viewBox="0 0 160 160" aria-hidden="true">
+      <circle cx="80" cy="80" r="78" fill="#ffd43b" stroke="#141414" stroke-width="3"/>
+      <path id="ring" d="M80 80 m-56 0 a56 56 0 1 1 112 0 a56 56 0 1 1 -112 0" fill="none"/>
+      <text fill="#141414" textLength="346" lengthAdjust="spacing"><textPath href="#ring" textLength="346" lengthAdjust="spacing">SAMPLE EVENT &#8226; 20XX &#8226; SAMPLE EVENT &#8226; 20XX &#8226;</textPath></text>
+      <path d="M80 56 L86 74 L104 74 L90 85 L95 103 L80 92 L65 103 L70 85 L56 74 L74 74 Z" fill="#ff5b3a" stroke="#141414" stroke-width="2"/>
+    </svg>
+    <p class="date"><b>20XX.MM.DD - MM.DD</b><span>会場名が入ります</span></p>
+    <h1><span>EVENT</span><span class="o">NAME</span><span class="y">20XX</span></h1>
+    <p class="lead">イベントの概要が入ります。誰が集まり、何を体験できるのかを2〜3行で紹介します。</p>
+    <a class="cta" href="#tickets">チケットを見る</a>
+  </div>
+
+  <div class="ticker" aria-hidden="true"><div class="ticker-track" data-words="EVENT NAME 20XX|会場名が入ります|MM.DD - MM.DD|SAMPLE TEXT"></div></div>
+
+  <section id="about">
+    <div class="inner what">
+      <div class="pop">
+        <h2 class="h2">What's<br>this?<small>イベントについて</small></h2>
+        <p class="big">ここにはイベントの趣旨を伝える<br>見出しが入ります。</p>
+        <p class="text">イベントの説明文が入ります。開催の背景や、来場者に体験してほしいことを数行で書きます。このページはデザインのサンプルで、イベント名、出演者、日時、会場はすべて仮のものです。</p>
+      </div>
+      <div class="what-visual pop" aria-hidden="true">
+        <svg viewBox="0 0 400 400">
+          <rect width="400" height="400" fill="#ffb3d1"/>
+          <circle cx="140" cy="150" r="90" fill="#2b3cf0" stroke="#141414" stroke-width="3"/>
+          <rect x="190" y="170" width="150" height="150" rx="28" fill="#ffd43b" stroke="#141414" stroke-width="3" transform="rotate(12 265 245)"/>
+          <path d="M60 330 L150 230 L240 330 Z" fill="#ff5b3a" stroke="#141414" stroke-width="3"/>
+          <circle cx="300" cy="90" r="30" fill="#fff6e6" stroke="#141414" stroke-width="3"/>
+          <text x="200" y="385" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="14" font-weight="700" fill="#141414">SAMPLE VISUAL</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="speaker">
+    <div class="inner">
+      <h2 class="h2 pop">Host<small>ナビゲーター</small></h2>
+      <div class="speaker-card pop">
+        <div class="avatar" aria-hidden="true">
+          <svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#2b3cf0"/><circle cx="100" cy="82" r="38" fill="#fff6e6"/><path d="M30 200 Q100 110 170 200 Z" fill="#fff6e6"/></svg>
+        </div>
+        <div>
+          <h3>出演者名が入ります</h3>
+          <p class="role">ROLE / 肩書きが入ります</p>
+          <p>出演者のプロフィールが入ります。経歴やイベントでの役割を、2〜3行で紹介します。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="schedule">
+    <div class="inner">
+      <h2 class="h2 pop">Schedule<small>タイムテーブル</small></h2>
+      <div class="tabs" role="tablist" aria-label="開催日">
+        <button role="tab" aria-selected="true" aria-controls="day1" id="tab1">DAY 1<small>MM.DD</small></button>
+        <button role="tab" aria-selected="false" aria-controls="day2" id="tab2">DAY 2<small>MM.DD</small></button>
+      </div>
+      <div class="day" id="day1" role="tabpanel" aria-labelledby="tab1">
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>プログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room a">ROOM A</span></div>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>プログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room b">ROOM B</span></div>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>プログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room c">HALL</span></div>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>プログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room a">ROOM A</span></div>
+      </div>
+      <div class="day" id="day2" role="tabpanel" aria-labelledby="tab2" hidden>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>2日目のプログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room b">ROOM B</span></div>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>2日目のプログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room c">HALL</span></div>
+        <div class="slot"><time>00:00 - 00:00</time><div><h3>2日目のプログラム名が入ります</h3><p>プログラムの説明が入ります。</p></div><span class="room a">ROOM A</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="ticker rev" aria-hidden="true"><div class="ticker-track" data-words="SCHEDULE|PARTNERS|EXHIBITORS|TICKETS"></div></div>
+
+  <section id="partners">
+    <div class="inner">
+      <h2 class="h2 pop">Partners<small>コラボレーション</small></h2>
+      <div class="pairs" id="pairs"></div>
+    </div>
+  </section>
+
+  <section class="exhibitors">
+    <div class="inner">
+      <h2 class="h2 pop">Exhibitors<small style="background:#fff6e6;color:#141414">出展者</small></h2>
+      <div class="names pop" id="names"></div>
+    </div>
+  </section>
+
+  <section class="keywords" aria-label="キーワード">
+    <ul class="kw">
+      <li class="pop">KEYWORD 1<small>キーワード1の説明</small></li>
+      <li class="pop">KEYWORD 2<small>キーワード2の説明</small></li>
+      <li class="pop">KEYWORD 3<small>キーワード3の説明</small></li>
+      <li class="pop">KEYWORD 4<small>キーワード4の説明</small></li>
+    </ul>
+  </section>
+
+  <section class="tickets" id="tickets">
+    <div class="inner">
+      <h2 class="h2 pop">Tickets<small>チケット</small></h2>
+      <div class="ticket-card pop">
+        <div class="ticket-main">
+          <h3>EVENT NAME 20XX</h3>
+          <dl class="row">
+            <dt>DATE</dt><dd>20XX.MM.DD - MM.DD</dd>
+            <dt>OPEN</dt><dd>00:00 - 00:00</dd>
+            <dt>PLACE</dt><dd>会場名・住所が入ります</dd>
+          </dl>
+        </div>
+        <div class="ticket-stub">
+          <span class="price">&yen;0,000</span>
+          <a href="#top">BUY TICKET</a>
+          <small>購入方法の案内が入ります</small>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <span>&copy; EVENT NAME</span>
+  <span>このページはデザインのサンプルです。イベント名、出演者、日時、会場はすべて仮のもので、実在しません。</span>
+</footer>
+
+<div class="back"><a href="/works/">作成サイト一覧へ</a></div>
+
+<script>
+(function(){
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 流れる帯(2周分並べてループ)
+  document.querySelectorAll('.ticker-track').forEach(function(t){
+    var w=t.dataset.words.split('|'), h='';
+    for(var r=0;r<4;r++) w.forEach(function(s){h+='<span>'+s+'</span>';});
+    t.innerHTML=h;
+  });
+
+  // コラボと出展者(仮の名前を並べる)
+  var colors=['#ff5b3a','#2b3cf0','#ffd43b','#ffb3d1','#b9e3ff'], ph='', nh='';
+  for(var i=1;i<=9;i++){
+    ph+='<div class="pair pop"><span class="dot" style="background:'+colors[i%5]+'"></span><b>ブランド名'+i+' <span class="x">&times;</span> デザイナー名'+i+'</b></div>';
+  }
+  for(var j=1;j<=30;j++){ nh+='<span>出展者名'+(j<10?'0':'')+j+'</span>'; }
+  document.getElementById('pairs').innerHTML=ph;
+  document.getElementById('names').innerHTML=nh;
+
+  // タブ切り替え
+  var tabs=document.querySelectorAll('[role="tab"]');
+  tabs.forEach(function(tab){
+    tab.addEventListener('click',function(){
+      tabs.forEach(function(t){
+        var on=t===tab;
+        t.setAttribute('aria-selected',on);
+        document.getElementById(t.getAttribute('aria-controls')).hidden=!on;
+      });
+    });
+  });
+
+  // ヒーローの図形をスクロールに合わせてずらす
+  if(!reduce){
+    var shapes=document.querySelectorAll('.shape'), ticking=false;
+    window.addEventListener('scroll',function(){
+      if(ticking)return; ticking=true;
+      requestAnimationFrame(function(){
+        var y=window.scrollY;
+        shapes.forEach(function(s,i){
+          var sp=+s.dataset.speed;
+          s.style.transform='translateY('+(y*sp)+'px) rotate('+(y*sp*(i%2?-0.2:0.2))+'deg)';
+        });
+        ticking=false;
+      });
+    },{passive:true});
+  }
+
+  // スクロールで表示
+  var items=document.querySelectorAll('.pop');
+  if(reduce||!('IntersectionObserver' in window)){ items.forEach(function(el){el.classList.add('is-in');}); }
+  else{
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('is-in');io.unobserve(e.target);}});},{threshold:.12});
+    items.forEach(function(el){io.observe(el);});
+  }
+})();
+</script>
+</body>
+</html>
