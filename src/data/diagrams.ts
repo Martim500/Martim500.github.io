@@ -22,6 +22,18 @@ export interface Diagram {
 
 export const diagrams: Diagram[] = [
   {
+    slug: 'serverless-api-monitoring',
+    title: {
+      ja: 'サーバーレスな Web API と監視: API Gateway、Lambda、DynamoDB、CloudWatch',
+      en: 'A serverless web API and its monitoring: API Gateway, Lambda, DynamoDB, and CloudWatch',
+    },
+    summary: {
+      ja: 'API Gateway、Lambda、DynamoDB で作る Web API の流れと、CloudWatch Logs、メトリクスとアラーム、SNS による通知、X-Ray のトレースを動かして示す図解。Lambda の例外(502)やアクセス集中(429)を起こして、アラームが発報し通知が届くまでを確認できる。',
+      en: 'An animated diagram of a web API built with API Gateway, Lambda, and DynamoDB, monitored with CloudWatch Logs, metrics and alarms, SNS notifications, and X-Ray traces. You can trigger Lambda exceptions (502) and throttling (429) and watch an alarm fire and a notification go out.',
+    },
+    date: '2026-12',
+  },
+  {
     slug: 'firehose-delivery-patterns',
     title: {
       ja: 'Data Firehose の扱い方: 配信先とバックアップの3パターン',

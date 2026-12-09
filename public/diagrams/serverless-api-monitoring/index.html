@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サーバーレスな Web API と監視: API Gateway、Lambda、DynamoDB、CloudWatch</title>
+<style>
+/* ===== 図解共通スタイル(5つの図解で同じ内容。変えるときは全ファイルをそろえる) ===== */
+:root{--page:#fff;--surface-1:#fff;--surface-2:#fff;--text-primary:#1d1d1f;--text-secondary:#6e6e73;--text-muted:#86868b;--border:rgba(0,0,0,.1);--border-strong:rgba(0,0,0,.22);--border-stronger:rgba(0,0,0,.45);--bg-neutral:rgba(0,0,0,.05);--bg-accent:#e6f1fb;--text-accent:#0066cc;--bg-danger:#fcebeb;--text-danger:#a32d2d;--text-warning:#854f0b;--radius:8px;--font-sans:-apple-system,system-ui,"Segoe UI","Hiragino Sans","Yu Gothic",sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#000;--surface-1:#111;--surface-2:#000;--text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-muted:#86868b;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--border-stronger:rgba(255,255,255,.5);--bg-neutral:rgba(255,255,255,.08);--bg-accent:#0c2a47;--text-accent:#2997ff;--bg-danger:#3d1515;--text-danger:#f09595;--text-warning:#fac775}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.6}
+main{max-width:960px;margin:0 auto;padding:20px 16px 28px}
+h1{font-size:20px;font-weight:500;margin:0 0 6px}
+a{color:var(--text-accent)}
+.back{font-size:14px;display:inline-block;margin-top:16px}
+.lead{font-size:14px;color:var(--text-secondary);margin:0 0 8px}
+.legend{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);margin:0 0 12px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fig{display:block;width:100%;height:auto;margin:4px 0}
+svg text{font-family:var(--font-sans)}
+.t{font-size:14px;fill:var(--text-primary)}.th{font-size:14px;font-weight:500;fill:var(--text-primary)}.ts{font-size:12px;fill:var(--text-secondary)}
+button{font:inherit;font-size:13px;padding:4px 12px;border:0.5px solid var(--border-strong);border-radius:var(--radius);background:transparent;color:var(--text-primary);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+input[type=range],input[type=checkbox]{accent-color:var(--text-accent)}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:13px;color:var(--text-secondary);margin:10px 0 4px}
+.ctl label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.seg{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+.seg button{font-size:12px;padding:2px 10px}
+.seg button.on{background:var(--bg-neutral);border-color:var(--border-stronger);color:var(--text-primary)}
+#stat{font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);margin:10px 0 4px;word-break:break-all}
+#log{margin:4px 0 8px}
+#log div{display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--font-mono);color:var(--text-secondary);line-height:1.8}
+.grp{font-size:12px;color:var(--text-secondary);margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0 12px}
+.card{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-primary);background:var(--surface-1)}
+.card.on{border-color:var(--border-stronger);background:var(--bg-neutral)}
+.card .cnt{margin-left:auto;color:var(--text-secondary);font-family:var(--font-mono);font-size:12px}
+.mk{width:10px;height:10px;border-radius:2px;flex:none;display:inline-block}
+#det{border:0.5px solid var(--border);border-radius:12px;padding:12px 16px;font-size:13px;line-height:1.7;color:var(--text-primary);background:var(--surface-1);min-height:60px}
+#det .ip,#det pre{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin:6px 0 0;white-space:pre-wrap;word-break:break-all}
+.usr{cursor:pointer}
+.usr:hover rect{stroke-width:2}
+.c-purple>rect{fill:#EEEDFE;stroke:#534AB7}.c-purple>.th{fill:#3C3489}.c-purple>.ts{fill:#534AB7}
+.c-teal>rect{fill:#E1F5EE;stroke:#0F6E56}.c-teal>.th{fill:#085041}.c-teal>.ts{fill:#0F6E56}
+.c-coral>rect{fill:#FAECE7;stroke:#993C1D}.c-coral>.th{fill:#712B13}.c-coral>.ts{fill:#993C1D}
+.c-pink>rect{fill:#FBEAF0;stroke:#993556}.c-pink>.th{fill:#72243E}.c-pink>.ts{fill:#993556}
+.c-gray>rect{fill:#F1EFE8;stroke:#5F5E5A}.c-gray>.th{fill:#444441}.c-gray>.ts{fill:#5F5E5A}
+.c-blue>rect{fill:#E6F1FB;stroke:#185FA5}.c-blue>.th{fill:#0C447C}.c-blue>.ts{fill:#185FA5}
+.c-green>rect{fill:#EAF3DE;stroke:#3B6D11}.c-green>.th{fill:#27500A}.c-green>.ts{fill:#3B6D11}
+.c-amber>rect{fill:#FAEEDA;stroke:#854F0B}.c-amber>.th{fill:#633806}.c-amber>.ts{fill:#854F0B}
+.c-red>rect{fill:#FCEBEB;stroke:#A32D2D}.c-red>.th{fill:#791F1F}.c-red>.ts{fill:#A32D2D}
+@media (prefers-color-scheme:dark){
+.c-purple>rect{fill:#3C3489;stroke:#AFA9EC}.c-purple>.th{fill:#CECBF6}.c-purple>.ts{fill:#AFA9EC}
+.c-teal>rect{fill:#085041;stroke:#5DCAA5}.c-teal>.th{fill:#9FE1CB}.c-teal>.ts{fill:#5DCAA5}
+.c-coral>rect{fill:#712B13;stroke:#F0997B}.c-coral>.th{fill:#F5C4B3}.c-coral>.ts{fill:#F0997B}
+.c-pink>rect{fill:#72243E;stroke:#ED93B1}.c-pink>.th{fill:#F4C0D1}.c-pink>.ts{fill:#ED93B1}
+.c-gray>rect{fill:#444441;stroke:#B4B2A9}.c-gray>.th{fill:#D3D1C7}.c-gray>.ts{fill:#B4B2A9}
+.c-blue>rect{fill:#0C447C;stroke:#85B7EB}.c-blue>.th{fill:#B5D4F4}.c-blue>.ts{fill:#85B7EB}
+.c-green>rect{fill:#27500A;stroke:#97C459}.c-green>.th{fill:#C0DD97}.c-green>.ts{fill:#97C459}
+.c-amber>rect{fill:#633806;stroke:#EF9F27}.c-amber>.th{fill:#FAC775}.c-amber>.ts{fill:#EF9F27}
+.c-red>rect{fill:#501313;stroke:#F09595}.c-red>.th{fill:#F7C1C1}.c-red>.ts{fill:#F09595}
+}
+/* ===== 図解共通スタイル ここまで ===== */
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:6px 0 10px}
+.tile{border:0.5px solid var(--border);border-radius:var(--radius);padding:8px 10px;background:var(--surface-1)}
+.tile .k{font-size:12px;color:var(--text-secondary)}
+.tile .v{font-size:20px;font-weight:500;font-family:var(--font-mono)}
+.tile.bad{border-color:var(--text-danger)}
+.tile.bad .v{color:var(--text-danger)}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/diagrams/" style="margin-top:0">図解一覧へ</a>
+<h1>サーバーレスな Web API と監視: API Gateway、Lambda、DynamoDB、CloudWatch</h1>
+<p class="lead">API Gateway、Lambda、DynamoDB で作る Web API の中身と、CloudWatch と X-Ray による監視を動かして見せる図解です。Lambda のエラーやアクセス集中を起こすと、ログ、メトリクス、アラーム、通知がどう動くかを確認できます。段階カードを開くと、サービス同士をつなぐ設定を確認できます。</p>
+<div class="legend"><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0,-8.5L2.1,-2.9L8.1,-2.6L3.4,1.1L5,6.9L0,3.6L-5,6.9L-3.4,1.1L-8.1,-2.6L-2.1,-2.9Z" fill="var(--text-secondary)"/></svg><svg width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-5,-5H5V5H-5Z" fill="var(--text-secondary)"/></svg><span>形 = 1件ごとのリクエスト（応答で戻るまで同じ形）、色 = 今いる処理段階、四角 = ログ・トレース・通知。左の利用者をクリックで1件送信。</span></div>
+<h2 class="sr-only">利用者のリクエストは API Gateway、Lambda、DynamoDB の順に進んで応答が返る。API Gateway と Lambda のログは CloudWatch Logs に、トレースは X-Ray に送られ、メトリクスの条件でアラームが発報すると SNS からメールなどに通知される。</h2>
+<svg id="sv" class="fig" viewBox="0 0 680 400" role="img">
+<title>サーバーレスな Web API と監視の構成</title>
+<desc>利用者から API Gateway、Lambda、DynamoDB へリクエストが流れ、ログは CloudWatch Logs、トレースは X-Ray、メトリクスはアラームに使われ、アラームは SNS 経由で通知先に届く。</desc>
+<rect x="120" y="10" width="552" height="380" rx="12" fill="none" stroke="var(--border-strong)" stroke-width="0.8" stroke-dasharray="5 4"/>
+<text class="ts" x="132" y="30">AWS クラウド（ap-northeast-1）</text>
+<rect x="140" y="162" width="512" height="208" rx="8" fill="none" stroke="var(--border-strong)" stroke-width="0.6" stroke-dasharray="4 4"/>
+<text class="ts" x="152" y="361">監視（CloudWatch・X-Ray・SNS）</text>
+<g fill="none" stroke="var(--text-muted)" stroke-width="1" opacity="0.7">
+<path d="M100 91H150M260 91H325M435 91H500M380 240V290M325 315H260"/>
+<path d="M190 124V190M365 124V150H235V190M410 124V150H570V190M380 124V190M150 315H110" stroke-dasharray="3 3"/>
+</g>
+<g class="c-gray usr" id="n-user" onclick="userClick()"><rect x="10" y="52" width="100" height="72" rx="6" stroke-width="0.5"/><text class="th" x="60" y="68" text-anchor="middle" dominant-baseline="central">利用者</text><text class="ts" x="60" y="112" text-anchor="middle" dominant-baseline="central">アプリ</text></g>
+<text class="ts" x="60" y="142" text-anchor="middle">クリックで1件送信</text>
+<g class="c-purple" id="n-apigw"><rect x="150" y="52" width="110" height="72" rx="6" stroke-width="0.5"/><text class="th" x="205" y="68" text-anchor="middle" dominant-baseline="central">API Gateway</text><text class="ts" x="205" y="112" text-anchor="middle" dominant-baseline="central">REST API</text></g>
+<g class="c-amber" id="n-lambda"><rect x="325" y="52" width="110" height="72" rx="6" stroke-width="0.5"/><text class="th" x="380" y="68" text-anchor="middle" dominant-baseline="central">Lambda</text><text class="ts" x="380" y="112" text-anchor="middle" dominant-baseline="central">関数</text></g>
+<g class="c-teal" id="n-ddb"><rect x="500" y="52" width="140" height="72" rx="6" stroke-width="0.5"/><text class="th" x="570" y="68" text-anchor="middle" dominant-baseline="central">DynamoDB</text><text class="ts" x="570" y="112" text-anchor="middle" dominant-baseline="central">テーブル items</text></g>
+<g class="c-gray" id="n-logs"><rect x="150" y="190" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="205" y="206" text-anchor="middle" dominant-baseline="central">ログ</text><text class="ts" x="205" y="225" text-anchor="middle" dominant-baseline="central">CloudWatch Logs</text></g>
+<g class="c-coral" id="n-metrics"><rect x="325" y="190" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="380" y="206" text-anchor="middle" dominant-baseline="central">メトリクス</text><text class="ts" x="380" y="225" text-anchor="middle" dominant-baseline="central">CloudWatch</text></g>
+<g class="c-purple" id="n-xray"><rect x="500" y="190" width="140" height="50" rx="6" stroke-width="0.5"/><text class="th" x="570" y="206" text-anchor="middle" dominant-baseline="central">トレース</text><text class="ts" x="570" y="225" text-anchor="middle" dominant-baseline="central">X-Ray</text></g>
+<g class="c-green" id="n-alarm"><rect x="325" y="290" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="380" y="306" text-anchor="middle" dominant-baseline="central">アラーム</text><text class="ts" id="alarm-s" x="380" y="325" text-anchor="middle" dominant-baseline="central">状態: OK</text></g>
+<g class="c-pink" id="n-sns"><rect x="150" y="290" width="110" height="50" rx="6" stroke-width="0.5"/><text class="th" x="205" y="306" text-anchor="middle" dominant-baseline="central">SNS</text><text class="ts" x="205" y="325" text-anchor="middle" dominant-baseline="central">トピック</text></g>
+<g class="c-gray" id="n-mail"><rect x="10" y="290" width="100" height="50" rx="6" stroke-width="0.8" stroke-dasharray="4 3"/><text class="th" x="60" y="306" text-anchor="middle" dominant-baseline="central">通知先</text><text class="ts" x="60" y="325" text-anchor="middle" dominant-baseline="central">メール・チャット</text></g>
+<g id="dots"></g>
+</svg>
+<div class="ctl">
+<label><input type="checkbox" id="auto" checked>自動発生</label>
+<span class="seg">送信 <button id="bg" class="on">GET /items/42</button><button id="bp">POST /items</button></span>
+<button id="pp" style="min-width:76px">一時停止</button>
+<button id="rs0">最初から</button>
+<span>速度</span><input type="range" id="spd" min="0.5" max="2" step="0.1" value="1" style="width:100px"><span id="spdv" style="min-width:34px">1.0倍</span>
+</div>
+<div class="ctl">
+<label><input type="checkbox" id="tE">Lambda で例外（3件に1件）</label>
+<label><input type="checkbox" id="tT">アクセス集中（2件に1件を 429 で拒否）</label>
+</div>
+<div class="grp">監視ダッシュボード（図の中で集計した値）</div>
+<div class="dash" id="dash"></div>
+<div id="log"></div>
+<div id="cardwrap"></div>
+<div id="det">段階カードをクリックすると、その段階を強調して説明を表示します。</div>
+<a class="back" href="/diagrams/">図解一覧へ</a>
+</main>
+<script>
+const REDUCE=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const ST={
+net:{n:'リクエスト送信',c:'#378ADD',g:0,nodes:['n-user','n-apigw'],ip:'DNS: api.example.com → API Gateway のカスタムドメイン\nベースパスマッピング: api.example.com → sample-api のステージ prod',d:'利用者が HTTPS で API を呼ぶ。図では読み取り（GET /items/{id}）と書き込み（POST /items）を混ぜて送る。カスタムドメイン（api.example.com）を付けると、API Gateway の既定の URL を利用者に見せずに済む。'},
+apigw:{n:'API Gateway で受付',c:'#7F77DD',g:0,nodes:['n-apigw'],ip:'統合: GET /items/{id}、POST /items → Lambda 関数 items-handler（Lambda プロキシ統合）\n呼び出し許可: items-handler のリソースベースポリシーで、apigateway.amazonaws.com からの lambda:InvokeFunction を sample-api の ARN に限って許可',d:'REST API がリクエストを受け、スロットリングの上限を確認してから Lambda を呼ぶ。Lambda プロキシ統合にすると、パス、ヘッダー、本文がそのまま Lambda に渡る。認証が必要なら、ここで Cognito や Lambda オーソライザーを使う。'},
+cold:{n:'コールドスタート',c:'#D4537E',g:0,nodes:['n-lambda'],ip:'',d:'新しい実行環境が必要になると、Lambda はコードの読み込みと初期化（ハンドラーの外のコード）を済ませてから処理を始める。そのぶん最初の1件だけ遅くなる。初期化にかかった時間は、Lambda のログの REPORT 行に Init Duration として出る。図では8件に1件を新しい実行環境として描いている。'},
+lambda:{n:'Lambda で処理',c:'#BA7517',g:0,nodes:['n-lambda'],ip:'接続先: 環境変数 TABLE_NAME=items でテーブル名を渡す\n実行ロール: items-handler-role（DynamoDB・ログ・トレースの権限をまとめて持つ）',d:'関数がリクエストを検証し、DynamoDB を読み書きして結果を返す。SDK のクライアントはハンドラーの外で作っておくと、同じ実行環境の2件目以降で使い回せる。読み書きするテーブルの名前は環境変数で受け取り、コードに書き込まない。'},
+ddb:{n:'DynamoDB 読み書き',c:'#1D9E75',g:0,nodes:['n-ddb'],ip:'実行ロールのポリシー: dynamodb:GetItem、dynamodb:PutItem\n対象: テーブル items の ARN だけ',d:'GET は GetItem、POST は PutItem で、パーティションキー（id）を指定して読み書きする。Lambda の IAM ロールには、このテーブルへの必要な操作だけを許可する。'},
+resp:{n:'レスポンス',c:'#888780',g:0,nodes:[],ip:'',d:'往路を逆にたどって 200 OK や 201 Created を返す。図では往路から14pxずらした別レーンを通る。形は往路と同じなので、どのリクエストの応答かを目で追える。'},
+err:{n:'Lambda のエラー（502）',c:'#E24B4A',g:1,nodes:['n-lambda','n-apigw'],ip:'',d:'関数の中で処理しきれない例外が出ると、プロキシ統合では API Gateway が 502 を返す。Lambda の Errors と API Gateway の 5XXError が増え、Lambda のログには例外の内容が残る。トグルを入れると3件に1件が例外になり、アラームが発報するまでの流れを確認できる。'},
+throttle:{n:'スロットリング（429）',c:'#D85A30',g:1,nodes:['n-apigw'],ip:'',d:'上限を超えたリクエストに、API Gateway は Lambda を呼ばずに 429 Too Many Requests を返す。Lambda まで届かないので Lambda のログには残らないが、API Gateway のアクセスログと 4XXError のメトリクスで気づける。'},
+log:{n:'ログ（CloudWatch Logs）',c:'#B4B2A9',g:2,nodes:['n-logs'],ip:'Lambda → Logs: 実行ロールに logs:CreateLogStream、logs:PutLogEvents → /aws/lambda/items-handler\nAPI Gateway → Logs: ステージ prod のアクセスログ設定で出力先ロググループの ARN を指定\nAPI Gateway のアカウント設定: CloudWatch Logs に書き込む IAM ロールの ARN を登録',d:'API Gateway のアクセスログと、Lambda が出力したログが CloudWatch Logs に入る。アクセスログを JSON 形式にしてリクエスト ID、ステータス、レイテンシを出しておくと、Logs Insights で集計しやすい。Lambda は実行ロールの権限で、API Gateway はアカウント設定に登録したロールの権限でログを書き込む。'},
+trace:{n:'トレース（X-Ray）',c:'#534AB7',g:2,nodes:['n-xray'],ip:'API Gateway: ステージ prod で X-Ray トレースを有効化\nLambda: items-handler のトレースを Active に\n実行ロール: xray:PutTraceSegments、xray:PutTelemetryRecords',d:'API Gateway と Lambda でトレースを有効にすると、1件のリクエストが各サービスでどれだけ時間を使ったかを X-Ray で追える。全件ではなくサンプリングで記録する。図では3件に1件を記録している。'},
+alarm:{n:'メトリクスとアラーム',c:'#A32D2D',g:2,nodes:['n-metrics','n-alarm'],ip:'監視対象: 名前空間 AWS/ApiGateway のメトリクス 5XXError\nディメンション: ApiName=sample-api、Stage=prod\nアクション: ALARM 時と OK 時の通知先に SNS トピック api-alerts の ARN',d:'API Gateway の Count、4XXError、5XXError、Latency や、Lambda の Invocations、Errors、Duration、Throttles は、設定しなくても CloudWatch のメトリクスに送られる。アラームは条件に合うと状態を OK から ALARM に切り替える。図では、直近10件のうち3件以上が 5XX なら ALARM にしている。'},
+notify:{n:'SNS で通知',c:'#185FA5',g:2,nodes:['n-sns','n-mail'],ip:'サブスクリプション: api-alerts → プロトコル email、送信先 運用担当のメールアドレス\n有効化: 届いた確認メールのリンクを押すと購読が有効になる',d:'アラームの状態が変わると、アクションに指定した SNS トピックに通知が届き、購読しているメールなどに送られる。Slack などのチャットや、別の Lambda にもつなげられる。メールの購読は、届いた確認メールのリンクを押すまで有効にならない。図では ALARM になったときと OK に戻ったときの両方で通知している。'}
+};
+const GN=['リクエスト','失敗','監視'];
+const F=84,B=98,NS='http://www.w3.org/2000/svg';
+const poly=(n,r1,r2,rot)=>{let s='';for(let i=0;i<n*(r2?2:1);i++){const r=r2&&i%2?r2:r1;const a=rot+i*Math.PI*2/(n*(r2?2:1));s+=(i?'L':'M')+(Math.cos(a)*r).toFixed(2)+','+(Math.sin(a)*r).toFixed(2);}return s+'Z';};
+const SH=[poly(5,8.5,3.6,-Math.PI/2),'M0,6.5C-10,-0.5 -5.5,-9 0,-3.8C5.5,-9 10,-0.5 0,6.5Z','M0,-7.5L7.5,6L-7.5,6Z','M0,-8.5L7,0L0,8.5L-7,0Z','M-2.6,-7.5H2.6V-2.6H7.5V2.6H2.6V7.5H-2.6V2.6H-7.5V-2.6H-2.6Z',poly(6,7.2,0,0),'M0,7.5L7.5,-6L-7.5,-6Z'];
+const SQ='M-4.5,-4.5H4.5V4.5H-4.5Z';
+function mvop(st,pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return{k:'mv',st,pts,cum,L:cum[cum.length-1]};}
+const tog=id=>document.getElementById(id).checked;
+// 監視の集計(図の中だけの値)
+let M,win,alarmState,seq;
+function resetMetrics(){M={count:0,e4:0,e5:0,lerr:0,inv:0,cold:0,notify:0,lat:[]};win=[];alarmState='OK';seq=0;setAlarm('OK');}
+function setAlarm(s){const g=document.getElementById('n-alarm');g.setAttribute('class',s==='ALARM'?'c-red':'c-green');document.getElementById('alarm-s').textContent='状態: '+s;}
+function record(code,ms){M.count++;if(code>=500)M.e5++;else if(code>=400)M.e4++;M.lat.push(ms);if(M.lat.length>10)M.lat.shift();
+win.push(code);if(win.length>10)win.shift();const bad=win.filter(c=>c>=500).length;const next=bad>=3?'ALARM':'OK';
+if(next!==alarmState){alarmState=next;setAlarm(next);notify(next);}}
+// 四角(ログ・トレース・通知)
+function square(ops,out){add({ops,sq:true,out:out||''});}
+function sqLog(from){const pts=from==='acc'?[[190,B],[190,215]]:[[365,B],[365,150],[235,150],[235,215]];square([mvop('log',pts),{k:'hd',st:'log',s:.3}]);}
+function sqTrace(){square([mvop('trace',[[410,B],[410,150],[570,150],[570,215]]),{k:'hd',st:'trace',s:.3}]);}
+function notify(s){M.notify++;square([mvop('alarm',[[380,315],[380,315]]),{k:'hd',st:'alarm',s:.5},mvop('notify',[[380,315],[205,315]]),{k:'hd',st:'notify',s:.3},mvop('notify',[[205,315],[60,315]]),{k:'hd',st:'notify',s:.2}],'アラームが '+s+' に変化 → SNS → 通知先へ送信');}
+// 1件のリクエストの経路
+function build(kind){const n=++seq;const ops=[];let out='';
+const mv=(st,pts)=>ops.push(mvop(st,pts));
+const hd=(st,pt,s)=>{ops.push(mvop(st,[pt,pt]));ops.push({k:'hd',st,s});};
+const fn=f=>ops.push({k:'fn',f});
+const get=kind==='get',path=get?'GET /items/42':'POST /items';
+const thr=tog('tT')&&n%2===0,err=!thr&&tog('tE')&&n%3===0,cold=!thr&&n%8===1,trace=n%3===1;
+const ms=(get?38:52)+(n%4)*6+(cold?420:0);
+mv('net',[[60,F],[205,F]]);hd('apigw',[205,F],.3);
+if(thr){hd('throttle',[205,F],.2);fn(()=>sqLog('acc'));mv('throttle',[[205,F],[205,B],[60,B]]);fn(()=>record(429,3));
+return{ops,out:path+' → 429 Too Many Requests（API Gateway で拒否）'};}
+mv('apigw',[[205,F],[380,F]]);fn(()=>{M.inv++;if(cold)M.cold++;});
+if(cold)hd('cold',[380,F],.8);
+hd('lambda',[380,F],.3);
+if(err){hd('err',[380,F],.2);fn(()=>{M.lerr++;sqLog('lam');if(trace)sqTrace();});mv('err',[[380,F],[380,B],[205,B]]);fn(()=>sqLog('acc'));hd('err',[205,B],.15);mv('err',[[205,B],[60,B]]);fn(()=>record(502,30+(cold?420:0)));
+return{ops,out:path+' → 502 Bad Gateway（Lambda で例外）'};}
+mv('lambda',[[380,F],[570,F]]);hd('ddb',[570,F],.3);
+mv('resp',[[570,F],[570,B],[380,B]]);fn(()=>{sqLog('lam');if(trace)sqTrace();});hd('resp',[380,B],.15);
+mv('resp',[[380,B],[205,B]]);fn(()=>sqLog('acc'));hd('resp',[205,B],.15);mv('resp',[[205,B],[60,B]]);fn(()=>record(get?200:201,ms));
+return{ops,out:path+' → '+(get?'200 OK':'201 Created')+(cold?'（コールドスタート）':'')};}
+const SEQ=['get','post','get','get','post'];
+let seqI=0,shI=0,P=[],Q=[],paused=REDUCE,spd=1,acc=0,sel=null,last=null,kindSel='get',LOG=[];
+const dots=document.getElementById('dots');
+function add(o){const el=document.createElementNS(NS,'path');const si=o.sq?-1:shI++%SH.length;el.setAttribute('d',o.sq?SQ:SH[si]);el.setAttribute('stroke-linejoin','round');dots.appendChild(el);
+const f=o.ops.find(x=>x.k==='mv');Q.push({ops:o.ops,i:0,t:0,d:0,x:f.pts[0][0],y:f.pts[0][1],st:f.st,el,si,sq:!!o.sq,out:o.out,lastSt:f.st});}
+function spawn(kind){const b=build(kind);add({ops:b.ops,out:b.out});}
+function userClick(){spawn(kindSel);if(paused)setPaused(false);}
+function addLog(p){if(!p.out)return;LOG.unshift({d:p.sq?SQ:SH[p.si],c:ST[p.lastSt].c,out:p.out});LOG=LOG.slice(0,4);
+document.getElementById('log').innerHTML=LOG.map(l=>'<div><svg width="18" height="18" viewBox="-9 -9 18 18"><path d="'+l.d+'" fill="'+l.c+'"/></svg><span>'+l.out+'</span></div>').join('');}
+function step(p,dt){let rem=dt;const v=150;while(rem>0){const op=p.ops[p.i];if(!op)return false;if(op.k==='fn'){op.f();p.i++;continue;}p.st=op.st;if(op.st!=='resp')p.lastSt=op.st;
+if(op.k==='hd'){p.t+=rem;if(p.t>=op.s){rem=p.t-op.s;p.t=0;p.i++;}else rem=0;}
+else{p.d+=rem*v;if(p.d>=op.L){rem=(p.d-op.L)/v;p.d=0;const e=op.pts[op.pts.length-1];p.x=e[0];p.y=e[1];p.i++;}else{let j=1;while(op.cum[j]<p.d)j++;const a=op.pts[j-1],b=op.pts[j],f=(p.d-op.cum[j-1])/((op.cum[j]-op.cum[j-1])||1);p.x=a[0]+(b[0]-a[0])*f;p.y=a[1]+(b[1]-a[1])*f;rem=0;}}}
+while(p.ops[p.i]&&p.ops[p.i].k==='fn'){p.ops[p.i].f();p.i++;}return p.i<p.ops.length;}
+// 段階カード
+const cw=document.getElementById('cardwrap');const cnt={};
+GN.forEach((g,gi)=>{const h=document.createElement('div');h.className='grp';h.textContent=g;cw.appendChild(h);const w=document.createElement('div');w.className='cards';cw.appendChild(w);
+for(const k in ST){if(ST[k].g!==gi)continue;const c=document.createElement('div');c.className='card';c.dataset.k=k;c.setAttribute('role','button');c.tabIndex=0;
+c.innerHTML='<svg width="12" height="12"><rect x="1" y="1" width="10" height="10" rx="2" fill="'+ST[k].c+'"/></svg><span>'+ST[k].n+'</span><span class="cnt">0</span>';
+c.onclick=()=>select(k);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(k);}};w.appendChild(c);cnt[k]=c.querySelector('.cnt');}});
+function select(k){sel=sel===k?null:k;document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.dataset.k===sel));document.querySelectorAll('#sv g[id^="n-"] rect').forEach(r=>r.style.strokeWidth='');
+const det=document.getElementById('det');if(!sel){det.innerHTML='段階カードをクリックすると、その段階を強調して説明を表示します。';return;}
+ST[sel].nodes.forEach(id=>{const r=document.querySelector('#'+id+' rect');if(r)r.style.strokeWidth='2.5';});
+det.innerHTML='<div style="font-weight:500">'+ST[sel].n+'</div><div>'+ST[sel].d+'</div>'+(ST[sel].ip?'<div class="ip"><b>つなぐ設定</b>\n'+ST[sel].ip+'</div>':'');}
+// ダッシュボード
+let lastDash='';
+function dash(){const avg=M.lat.length?Math.round(M.lat.reduce((a,b)=>a+b,0)/M.lat.length):0;
+const T=[['処理中',P.filter(p=>!p.sq).length,0],['リクエスト数（Count）',M.count,0],['4XXError',M.e4,M.e4>0],['5XXError',M.e5,M.e5>0],['平均レイテンシ（直近10件）',avg+' ms',avg>200],['Lambda 呼び出し',M.inv,0],['Lambda Errors',M.lerr,M.lerr>0],['コールドスタート',M.cold,0],['アラーム',alarmState,alarmState==='ALARM'],['通知',M.notify,0]];
+const h=T.map(t=>'<div class="tile'+(t[2]?' bad':'')+'"><div class="k">'+t[0]+'</div><div class="v">'+t[1]+'</div></div>').join('');if(h!==lastDash){document.getElementById('dash').innerHTML=h;lastDash=h;}}
+function setPaused(v){paused=v;document.getElementById('pp').textContent=v?'再生':'一時停止';}
+setPaused(paused);
+document.getElementById('pp').onclick=()=>setPaused(!paused);
+document.getElementById('rs0').onclick=()=>{P.concat(Q).forEach(p=>p.el.remove());P=[];Q=[];seqI=0;shI=0;acc=0;LOG=[];document.getElementById('log').innerHTML='';resetMetrics();};
+document.getElementById('spd').oninput=e=>{spd=+e.target.value;document.getElementById('spdv').textContent=spd.toFixed(1)+'倍';};
+document.getElementById('auto').onchange=()=>{acc=0;};
+document.getElementById('bg').onclick=()=>{kindSel='get';document.getElementById('bg').classList.add('on');document.getElementById('bp').classList.remove('on');};
+document.getElementById('bp').onclick=()=>{kindSel='post';document.getElementById('bp').classList.add('on');document.getElementById('bg').classList.remove('on');};
+function frame(ts){if(last===null)last=ts;let dt=Math.min((ts-last)/1000,0.1);last=ts;
+if(!paused){dt*=spd;if(tog('auto')){acc+=dt;while(acc>=1){acc-=1;spawn(SEQ[seqI++%SEQ.length]);}}
+P=P.concat(Q.splice(0));P=P.filter(p=>{const a=step(p,dt);if(!a){p.el.remove();addLog(p);}return a;});}
+P=P.concat(Q.splice(0));
+const c={};for(const k in ST)c[k]=0;
+for(const p of P){c[p.st]++;const e=p.el;const m=sel&&p.st===sel;const sc=m?1.4:1;
+e.setAttribute('transform','translate('+p.x.toFixed(1)+','+p.y.toFixed(1)+') scale('+sc+')');e.setAttribute('fill',ST[p.st].c);
+if(sel){e.setAttribute('opacity',m?1:0.1);e.setAttribute('stroke',m?'var(--text-primary)':'none');e.setAttribute('stroke-width',m?1.2:0);}else{e.setAttribute('opacity',1);e.setAttribute('stroke','var(--surface-2)');e.setAttribute('stroke-width',0.8);}}
+for(const k in ST)cnt[k].textContent=c[k];
+dash();requestAnimationFrame(frame);}
+resetMetrics();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
